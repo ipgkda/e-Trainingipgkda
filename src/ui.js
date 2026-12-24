@@ -10,7 +10,7 @@
   "use strict";
 
   /* ---------- Pemalar ---------- */
-  const VERSI_APP = "1.6.0";
+  const VERSI_APP = "1.6.1";
   const DB_NAMA = "latihan-serius";
   const DB_VERSI = 1;
   const STOR_KV = "kv";
@@ -662,7 +662,7 @@
       status: "",
       ralat: "",
       sibuk: false,
-      ai: { kunci: "", url: "https://api.tokenrouter.com/v1", model: "deepseek/deepseek-v4.1-flash-1214-free", sibuk: false, ralat: "", status: "", jawapan: "" }
+      ai: { sibuk: false, ralat: "", status: "", jawapan: "" }
     },
     ujian: [],
     ujianForm: { tarikh: hariIniISO(), acara: "", jarakKm: "", masa: "" },
@@ -765,16 +765,17 @@
     return u || API_LALAI;
   }
 
-  function panggilAPI(muatan) {
+  function panggilAPI(muatan, tamatMasa) {
     if (typeof fetch !== "function") {
       return Promise.reject(new Error("Pelayar ini tidak menyokong sambungan rangkaian."));
     }
+    const hadMasa = Number(tamatMasa) > 0 ? Number(tamatMasa) : API_TAMAT_MASA;
     const kawalan = typeof AbortController === "function" ? new AbortController() : null;
     let timer = null;
     if (kawalan) {
       timer = setTimeout(function () {
         try { kawalan.abort(); } catch (e) { /* abaikan */ }
-      }, API_TAMAT_MASA);
+      }, hadMasa);
     }
     const pilihan = {
       method: "POST",
@@ -804,7 +805,7 @@
       return data;
     }).catch(function (e) {
       if (e && e.name === "AbortError") {
-        throw new Error("Sambungan tamat masa (" + (API_TAMAT_MASA / 1000) + " saat). Semak Internet dan URL API.");
+        throw new Error("Sambungan tamat masa (" + Math.round(hadMasa / 1000) + " saat). Semak Internet dan URL API.");
       }
       const m = mesejRalat(e);
       if (/failed to fetch|networkerror|load failed|network request failed/i.test(m)) {
@@ -1081,38 +1082,6 @@
   /* =====================================================================
      TAB ANALISIS (v1.5.0) — graf interaktif, indikator prestasi & AI
      ===================================================================== */
-  const AI_URL_LALAI = "https://api.tokenrouter.com/v1";
-  const AI_URL_LAMA = "https://openrouter.ai/api/v1";
-  const AI_MODEL_LALAI = "deepseek/deepseek-v4.1-flash-1214-free";
-  const KUNCI_AI_SETTINGS = "ai_settings";
-
-  function bacaAiSettings() {
-    try {
-      let o = JSON.parse(localStorage.getItem(KUNCI_AI_SETTINGS) || "{}");
-      if (!o || typeof o !== "object") return {};
-      // migrasi lalai lama OpenRouter ke TokenRouter (hanya jika masih lalai lama)
-      let ubah = false;
-      if (typeof o.url === "string" && o.url.replace(/\/+$/, "") === AI_URL_LAMA) {
-        o = Object.assign({}, o, { url: AI_URL_LALAI });
-        ubah = true;
-      }
-      if (String(o.model || "") === "deepseek/deepseek-v4.1-flash-1214") {
-        o = Object.assign({}, o, { model: AI_MODEL_LALAI });
-        ubah = true;
-      }
-      if (ubah) { try { localStorage.setItem(KUNCI_AI_SETTINGS, JSON.stringify(o)); } catch (e2) { /* abaikan */ } }
-      return o;
-    } catch (e) { return {}; }
-  }
-
-  function simpanAiSettings() {
-    try {
-      localStorage.setItem(KUNCI_AI_SETTINGS, JSON.stringify({
-        url: state.analisis.ai.url, model: state.analisis.ai.model, kunci: state.analisis.ai.kunci
-      }));
-    } catch (e) { /* localStorage tidak tersedia */ }
-  }
-
   function enjinAnalitikSedia() {
     const E = enjin();
     return !!(E &&
@@ -1512,19 +1481,13 @@
   function htmlPanelAi() {
     const ai = state.analisis.ai;
     const a = atletAnalitik();
-    const adaKunci = !!String(ai.kunci || "").trim();
     return '<section class="panel" aria-labelledby="tajuk-ai">' +
       '<h2 id="tajuk-ai">Analisis AI (DeepSeek melalui TokenRouter)</h2>' +
-      '<p class="nota-kecil">Kunci API disimpan dalam pelayar ini sahaja (localStorage <code>ai_settings</code>) dan hanya dihantar ke endpoint AI di bawah. Apabila "Jana analisis AI" ditekan, data atlet (termasuk nama penuh dan antropometri) dihantar ke AI. Pastikan atlet sudah bersetuju di bawah PDPA 2010.</p>' +
-      '<div class="borang">' +
-      '<div class="medan"><label for="ai-url">Base URL AI</label><input id="ai-url" type="url" spellcheck="false" value="' + esc(ai.url) + '" data-borang="ai" data-medan="url" placeholder="' + esc(AI_URL_LALAI) + '"></div>' +
-      '<div class="medan"><label for="ai-model">Model</label><input id="ai-model" type="text" spellcheck="false" value="' + esc(ai.model) + '" data-borang="ai" data-medan="model" placeholder="' + esc(AI_MODEL_LALAI) + '"></div>' +
-      '<div class="medan"><label for="ai-kunci">Kunci API</label><input id="ai-kunci" type="password" autocomplete="off" spellcheck="false" value="" placeholder="' + (adaKunci ? "Kunci tersimpan — taip untuk ganti" : "Sk-... masukkan kunci API") + '" data-borang="ai" data-medan="kunci"></div>' +
-      '<div class="tindakan"><button type="button" class="btn" data-action="an-simpan-ai">Simpan tetapan AI</button>' +
-      '<button type="button" class="btn btn-primary" data-action="an-jana-ai"' + (ai.sibuk || !a || !adaKunci ? " disabled" : "") + '>' + (ai.sibuk ? "Menunggu jawapan AI…" : "Jana analisis AI") + "</button></div>" +
-      (a ? "" : '<p class="nota-kecil">Pilih atlet di atas untuk analisis AI (bukan mod semua atlet).</p>') +
-      (adaKunci ? "" : '<p class="nota-kecil">Kunci API belum disimpan.</p>') +
+      '<p class="nota-kecil">Permintaan dihantar melalui proksi Apps Script (aksi <code>aiChat</code>) ke TokenRouter. Kunci API disimpan dalam Properties Apps Script oleh jurulatih (menu Sheet: e-Training IPGKDA → 4) Tetapkan kunci API AI) dan tidak pernah dimasukkan ke dalam app atau fail awam. Apabila "Jana analisis AI" ditekan, data atlet (termasuk nama penuh dan antropometri) dihantar kepada AI. Pastikan atlet sudah bersetuju di bawah PDPA 2010.</p>' +
+      '<div class="tindakan">' +
+      '<button type="button" class="btn btn-primary" data-action="an-jana-ai"' + (ai.sibuk || !a ? " disabled" : "") + '>' + (ai.sibuk ? "Menunggu jawapan AI…" : "Jana analisis AI") + "</button>" +
       "</div>" +
+      (a ? "" : '<p class="nota-kecil">Pilih atlet di atas untuk analisis AI (bukan mod semua atlet).</p>') +
       (ai.status ? '<p class="mesej-berjaya" role="status">' + esc(ai.status) + "</p>" : "") +
       (ai.ralat ? '<p class="mesej-ralat" role="alert">' + esc(ai.ralat) + "</p>" : "") +
       (ai.jawapan ? '<div class="ai-jawapan" aria-live="polite">' + esc(ai.jawapan).replace(/\n/g, "<br>") + "</div>" : "") +
@@ -1605,23 +1568,6 @@
     });
   }
 
-  function anSimpanAi() {
-    const ai = state.analisis.ai;
-    const url = String(ai.url || "").trim() || AI_URL_LALAI;
-    if (!/^https?:\/\/\S+$/i.test(url)) {
-      ai.ralat = "Base URL AI tidak sah. Gunakan URL penuh bermula https://";
-      renderTab();
-      return;
-    }
-    ai.url = url;
-    ai.model = String(ai.model || "").trim() || AI_MODEL_LALAI;
-    simpanAiSettings();
-    ai.ralat = "";
-    ai.status = "Tetapan AI disimpan dalam pelayar ini.";
-    tunjukToast("Tetapan AI disimpan.", "berjaya");
-    renderTab();
-  }
-
   function anJanaAi() {
     const ai = state.analisis.ai;
     if (ai.sibuk) return;
@@ -1631,65 +1577,24 @@
       renderTab();
       return;
     }
-    const kunci = String(ai.kunci || "").trim();
-    if (!kunci) {
-      ai.ralat = "Masukkan kunci API terlebih dahulu.";
-      renderTab();
-      return;
-    }
-    if (typeof fetch !== "function") {
-      ai.ralat = "Pelayar ini tidak menyokong sambungan rangkaian.";
+    const kod = String(state.sync.kod || "").trim();
+    if (!kod) {
+      ai.ralat = "Kod jemputan belum diisi (tab Data).";
       renderTab();
       return;
     }
     const E = enjin();
     const prompt = E.buildAnalisisPrompt(kumpulDataAnalisis(a.id));
-    const url = String(ai.url || AI_URL_LALAI).replace(/\/+$/, "") + "/chat/completions";
-    const model = String(ai.model || AI_MODEL_LALAI);
     ai.sibuk = true;
     ai.ralat = "";
     ai.jawapan = "";
-    ai.status = "Menghantar kepada AI (" + model + ")…";
+    ai.status = "Menghantar kepada AI melalui Apps Script…";
     renderTab();
-    const kawalan = typeof AbortController === "function" ? new AbortController() : null;
-    let timer = kawalan ? setTimeout(function () { try { kawalan.abort(); } catch (e) { /* abaikan */ } }, 90000) : null;
-    const pilihan = {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": "Bearer " + kunci,
-        "X-Title": "e-Training IPGKDA"
-      },
-      body: JSON.stringify({
-        model: model,
-        messages: [
-          { role: "system", content: "Anda jurulatih sains sukan (strength & conditioning) untuk atlet olahraga IPG Kampus Darulaman. Jawab dalam Bahasa Melayu Malaysia." },
-          { role: "user", content: prompt }
-        ],
-        temperature: 0.4
-      })
-    };
-    if (kawalan) pilihan.signal = kawalan.signal;
-    function tamat() { if (timer) { clearTimeout(timer); timer = null; } }
-    fetch(url, pilihan).then(function (res) {
-      tamat();
-      return res.text().then(function (teks) {
-        let data = null;
-        try { data = JSON.parse(teks); } catch (e) { data = null; }
-        if (!res.ok) {
-          const mesej = data && data.error && (data.error.message || data.error) ? (data.error.message || data.error) : ("kod " + res.status);
-          throw new Error("AI membalas ralat: " + mesej);
-        }
-        if (!data || !data.choices || !data.choices[0] || !data.choices[0].message || typeof data.choices[0].message.content !== "string") {
-          throw new Error("Balasan AI tidak sah (tiada choices[0].message.content).");
-        }
-        ai.jawapan = data.choices[0].message.content.trim();
-        ai.status = "Analisis AI selesai" + (data.model ? " (" + data.model + ")" : "") + ".";
-      });
+    panggilAPI({ action: "aiChat", kod: kod, prompt: prompt }, 120000).then(function (data) {
+      ai.jawapan = String(data.teks || "").trim();
+      ai.status = "Analisis AI selesai" + (data.model ? " (" + data.model + ")" : "") + ".";
     }).catch(function (e) {
-      tamat();
-      const m = mesejRalat(e);
-      ai.ralat = (e && e.name === "AbortError") ? "Sambungan AI tamat masa (90 saat)." : (/failed to fetch|networkerror/i.test(m) ? "Tidak dapat menghubungi AI. Semak Internet/URL API." : m);
+      ai.ralat = mesejRalat(e);
       ai.status = "";
     }).then(function () {
       ai.sibuk = false;
@@ -2198,14 +2103,19 @@
     return "Menunjukkan " + n + " daripada " + j + " atlet (carian: \"" + state.carian + "\").";
   }
 
+  const SVG_IKON_ATLET = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20.2a7.2 7.2 0 0 1 14.4 0"/></svg>';
+
+  /* Avatar lalai: if atlet belum muat naik gambar, papar ikon atlet (bukan inisial). */
+  function avatarIkon(kelas) {
+    return '<span class="' + kelas + ' avatar-ikon" role="img" aria-label="Gambar profil belum dimuat naik">' + SVG_IKON_ATLET + "</span>";
+  }
+
   function htmlAvatar(a, kelas) {
     const url = state.fotoUrl[a.id];
     if (url) {
       return '<span class="' + kelas + '"><img src="' + esc(url) + '" alt="Gambar profil ' + esc(a.nama || "atlet") + '"></span>';
     }
-    const hue = hashHue(a.id || a.nama || "x");
-    return '<span class="' + kelas + ' avatar-inisial" style="background:hsl(' + hue + ', 45%, 32%)" aria-hidden="true">' +
-      esc(inisialNama(a.nama)) + "</span>";
+    return avatarIkon(kelas);
   }
 
   function htmlKadAtlet() {
@@ -2264,7 +2174,7 @@
     const hue = hashHue(u.id || "x");
     const avatarHtml = foto
       ? '<span class="avatar avatar-besar"><img src="' + esc(foto) + '" alt="Pratonton gambar profil"></span>'
-      : '<span class="avatar avatar-besar avatar-inisial" style="background:hsl(' + hue + ', 45%, 32%)" aria-hidden="true">' + esc(inisialNama(namaInisial)) + "</span>";
+      : avatarIkon("avatar avatar-besar");
     const adaFoto = !!(foto && (u.fotoPratontonUrl || (a && state.fotoUrl[a.id] && !u.buangFoto)));
     const kira = kiraAntro(u.antro, m.jantina, m.tarikhLahir, new Date());
 
@@ -4506,7 +4416,9 @@
   function htmlCetakProfil(a) {
     const antro = a.antropometri || {};
     const k = kiraAntro(antro, a.jantina, a.tarikhLahir, new Date());
-    const foto = state.fotoUrl[a.id] ? '<img class="cetak-foto" src="' + esc(state.fotoUrl[a.id]) + '" alt="Gambar profil ' + esc(a.nama || "") + '">' : "";
+    const foto = state.fotoUrl[a.id]
+      ? '<img class="cetak-foto" src="' + esc(state.fotoUrl[a.id]) + '" alt="Gambar profil ' + esc(a.nama || "") + '">'
+      : '<span class="cetak-foto cetak-foto-kosong" role="img" aria-label="Gambar profil belum dimuat naik">' + SVG_IKON_ATLET + "</span>";
     let umur = "—";
     if (a.tarikhLahir) {
       const u = umurTahunPenuh(a.tarikhLahir, new Date());
@@ -4683,9 +4595,6 @@
       case "an-muat-sheet":
         anMuatLogSheet();
         break;
-      case "an-simpan-ai":
-        anSimpanAi();
-        break;
       case "an-jana-ai":
         anJanaAi();
         break;
@@ -4827,12 +4736,6 @@
         if (!atletAnalitik() && state.analisis.atletId) state.analisis.atletId = "";
       }
       if (t.tagName === "SELECT") renderTab();
-      return;
-    }
-    if (borang === "ai") {
-      if (medan === "url") state.analisis.ai.url = t.value;
-      else if (medan === "model") state.analisis.ai.model = t.value;
-      else if (medan === "kunci") state.analisis.ai.kunci = t.value;
       return;
     }
     if (borang === "ujian") {
@@ -5070,12 +4973,6 @@
     const s = bacaSettings();
     if (s && typeof s.tab === "string" && SENARAI_TAB.some(function (t) { return t.id === s.tab; })) {
       state.tab = s.tab;
-    }
-    const ai = bacaAiSettings();
-    if (ai && typeof ai === "object") {
-      if (typeof ai.url === "string" && ai.url.trim()) state.analisis.ai.url = ai.url.trim();
-      if (typeof ai.model === "string" && ai.model.trim()) state.analisis.ai.model = ai.model.trim();
-      if (typeof ai.kunci === "string") state.analisis.ai.kunci = ai.kunci;
     }
     if (s && s.sync && typeof s.sync === "object") {
       if (typeof s.sync.apiUrl === "string" && s.sync.apiUrl.trim()) state.sync.apiUrl = s.sync.apiUrl.trim();

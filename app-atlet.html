@@ -68,6 +68,8 @@
   .ralat { color: var(--bahaya); font-size: 13px; margin-top: 4px; }
   .avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: var(--sel2); display: grid; place-items: center; font-weight: 700; color: var(--redup); flex: 0 0 auto; }
   .avatar-besar { width: 76px; height: 76px; font-size: 22px; }
+  .avatar-ikon { color: var(--redup); }
+  .avatar-ikon svg { width: 62%; height: 62%; display: block; }
   .senarai-atlet { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
   .kad-atlet { width: 100%; text-align: left; display: flex; gap: 12px; align-items: center; background: var(--sel); border: 1px solid var(--sempadan); border-radius: var(--bulat); padding: 10px 12px; cursor: pointer; color: inherit; font-family: inherit; font-size: 15px; }
   .kad-atlet:hover { border-color: var(--utama); }
@@ -158,7 +160,7 @@
         <svg class="ikon-ke-gelap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
         <svg class="ikon-ke-terang" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
       </button>
-      <span class="kecil">v1.6.0</span>
+      <span class="kecil">v1.6.1</span>
     </div>
   </div>
   <div class="jalur-fasa" aria-hidden="true"></div>
@@ -240,6 +242,8 @@
     var b = s.split(/\s+/);
     return (b[0].charAt(0) + (b[1] ? b[1].charAt(0) : "")).toUpperCase();
   }
+  var IKON_ATLET = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20.2a7.2 7.2 0 0 1 14.4 0"/></svg>';
+  function avatarIkon(kelas) { return '<span class="' + kelas + ' avatar-ikon" role="img" aria-label="Gambar profil belum dimuat naik">' + IKON_ATLET + '</span>'; }
   function toast(mesej) {
     var t = el("toast");
     t.textContent = mesej;
@@ -636,7 +640,7 @@
       var fu = state.foto[a.idAtlet] || "";
       var av = fu
         ? '<img class="avatar" src="' + esc(fu) + '" alt="" loading="lazy">'
-        : '<span class="avatar" aria-hidden="true">' + esc(inisial(a.nama)) + '</span>';
+        : avatarIkon("avatar");
       return '<li><button type="button" class="kad-atlet" data-action="pilih-atlet" data-id="' + esc(a.idAtlet) + '">' + av +
         '<span><span class="nama">' + esc(a.nama) + '</span><br><span class="kecil">Bib ' + esc(a.bib || "—") + ' · ' + esc(a.acara || "—") + '</span></span></button></li>';
     }).join("");
@@ -675,7 +679,7 @@
     var foto = state.fotoPratonton || state.foto[state.atletId] || "";
     var av = foto
       ? '<img class="avatar avatar-besar" src="' + esc(foto) + '" alt="Gambar profil">'
-      : '<span class="avatar avatar-besar" aria-hidden="true">' + esc(inisial(nama)) + '</span>';
+      : avatarIkon("avatar avatar-besar");
     var sub = state.sub;
     var h = '<section class="panel">' +
       '<div class="baris" style="justify-content:space-between">' +
@@ -704,7 +708,7 @@
     var foto = state.fotoPratonton || state.foto[state.atletId] || "";
     var h = sepanduk() + '<section class="panel">';
     h += '<h2>Gambar profil</h2><div class="baris" style="flex-wrap:nowrap">' +
-      (foto ? '<img class="avatar avatar-besar" src="' + esc(foto) + '" alt="Gambar profil">' : '<span class="avatar avatar-besar" aria-hidden="true">' + esc(inisial(f.nama)) + '</span>') +
+      (foto ? '<img class="avatar avatar-besar" src="' + esc(foto) + '" alt="Gambar profil">' : avatarIkon("avatar avatar-besar")) +
       '<div><button type="button" class="btn btn-kecil" data-action="pilih-foto">Pilih gambar…</button>' +
       '<input id="input-foto" type="file" accept="image/*" hidden>' +
       '<p class="kecil" style="margin:6px 0 0">Dikecilkan kepada 512 px (JPEG) dan disimpan dalam folder Drive jurulatih.</p></div></div>';

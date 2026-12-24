@@ -93,6 +93,19 @@ const ctx = {
   LockService: { getScriptLock: () => ({ waitLock() { return true; }, releaseLock() {} }) },
   Logger: { log: () => {} },
   ContentService: { MimeType: { JSON: "application/json" }, createTextOutput: (s) => ({ content: s, setMimeType() { return this; } }) },
+  PropertiesService: (() => {
+    const stor = {};
+    return { getScriptProperties: () => ({ getProperty: (k) => (Object.prototype.hasOwnProperty.call(stor, k) ? stor[k] : null), setProperty: (k, v) => { stor[k] = String(v); }, deleteProperty: (k) => { delete stor[k]; } }) };
+  })(),
+  UrlFetchApp: {
+    _panggilan: null,
+    _balas: null,
+    fetch(url, pilihan) {
+      ctx.UrlFetchApp._panggilan = { url: url, pilihan: pilihan };
+      if (typeof ctx.UrlFetchApp._balas === "function") return ctx.UrlFetchApp._balas(url, pilihan);
+      return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ model: "deepseek/deepseek-v4.1-flash-1214-free", choices: [{ message: { content: "Analisis tiruan: beban sederhana, tingkatkan pemulihan." } }] }) };
+    }
+  },
   HtmlService: {
     XFrameOptionsMode: { ALLOWALL: "ALLOWALL" },
     createHtmlOutputFromFile() { throw new Error("fail Index tidak wujud"); },
@@ -246,6 +259,26 @@ ok(logKetiga.ok === true, "simpanLog ketiga tarikh sama");
 gl = post({ action: "getLog", kod });
 ok(gl.log.length === 3 && gl.log[0].tarikh === "2026-12-20" && gl.log[1].tarikh === "2026-12-24" && gl.log[2].tarikh === "2026-12-24" &&
   gl.log[1].idLog <= gl.log[2].idLog, "getLog tie tarikh disusun idLog menaik");
+
+/* 12. aiChat (proksi AI melalui Apps Script) */
+const propsAI = ctx.PropertiesService.getScriptProperties();
+propsAI.deleteProperty("kunciAI");
+let ai = post({ action: "aiChat", kod, prompt: "Analisis atlet ini." });
+ok(ai.ok === false && /Kunci API AI belum ditetapkan/.test(ai.error), "aiChat tanpa kunci -> ralat jelas");
+propsAI.setProperty("kunciAI", "sk-ujian");
+ai = post({ action: "aiChat", kod, prompt: "Analisis atlet ini." });
+ok(ai.ok === true && /Analisis tiruan/.test(ai.teks), "aiChat pulangkan teks AI");
+ok(ctx.UrlFetchApp._panggilan && ctx.UrlFetchApp._panggilan.url === "https://api.tokenrouter.com/v1/chat/completions", "aiChat panggil TokenRouter /chat/completions");
+ok(/Bearer sk-ujian/.test(ctx.UrlFetchApp._panggilan.pilihan.headers.Authorization), "aiChat hantar Bearer kunci");
+const muatanAI = JSON.parse(ctx.UrlFetchApp._panggilan.pilihan.payload);
+ok(muatanAI.model === "deepseek/deepseek-v4.1-flash-1214-free" && muatanAI.messages.length === 2, "aiChat muatan model + 2 mesej");
+ok(post({ action: "aiChat", kod: "SALAH", prompt: "x" }).ok === false, "aiChat tolak kod salah");
+ok(post({ action: "aiChat", kod, prompt: "   " }).ok === false, "aiChat tolak prompt kosong");
+ctx.UrlFetchApp._balas = () => ({ getResponseCode: () => 401, getContentText: () => JSON.stringify({ error: { message: "Invalid API key" } }) });
+ai = post({ action: "aiChat", kod, prompt: "x" });
+ok(ai.ok === false && /AI membalas ralat: Invalid API key/.test(ai.error), "aiChat papar ralat AI");
+ctx.UrlFetchApp._balas = null;
+propsAI.deleteProperty("kunciAI");
 
 console.log("LULUS: " + lulus + "  GAGAL: " + gagal);
 if (gagal) { senaraiGagal.forEach((g) => console.log("  ✗ " + g)); process.exit(1); }

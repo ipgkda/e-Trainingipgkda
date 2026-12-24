@@ -547,3 +547,24 @@ Keputusan Bos: dua tema (terang + gelap, ikut sistem + butang tukar); aksen ikut
    - AMARAN: TokenRouter memulangkan 403 Cloudflare untuk permintaan dengan `Origin` pelayar (tiada CORS),
      jadi panggilan terus dari halaman ini gagal dengan "Tidak dapat menghubungi AI". Untuk produksi,
      gunakan proksi Apps Script (`aiChat`) atau provider yang membenarkan CORS.
+
+## v1.6.1 (label `2026.12.25-3`) — PROKSI AI APPS SCRIPT & AVATAR IKON
+
+Keputusan Bos: pilihan **A** (proksi AI melalui Apps Script). Nota v1.6.0 tentang CORS TokenRouter
+diselesaikan dengan cara ini.
+
+1. **Proksi AI `aiChat`** dalam `gas/Code.gs`
+   - `apiAiChat_(data)`: `semakKod_(data.kod)`, prompt wajib (maksimum 24,000 aksara), kunci dari
+     `PropertiesService.getScriptProperties().getProperty('kunciAI')`.
+   - Memanggil `UrlFetchApp.fetch(AI_URL + '/chat/completions', {method:'post', contentType:'application/json',
+     headers:{Authorization:'Bearer <kunci>'}, payload, muteHttpExceptions:true})` ke
+     `https://api.tokenrouter.com/v1` dengan model lalai `deepseek/deepseek-v4.1-flash-1214-free`.
+   - Pulangan: `{ok:true, teks, model}` atau `{ok:false, error}` dalam BM.
+   - Menu Sheet: `4) Tetapkan kunci API AI` → `tetapkanKunciAiMenu()` (simpan `kunciAI` dalam Script Properties;
+     tidak pernah ditulis dalam Sheet atau repo awam).
+2. **App jurulatih** (`src/ui.js`): panel AI tidak lagi mempunyai medan URL/model/kunci; butang `an-jana-ai`
+   memanggil `panggilAPI({action:'aiChat', kod, prompt}, 120000)` dan memaparkan `teks`. `panggilAPI(muatan, tamatMasa)`
+   kini menerima had masa pilihan (lalai 20 saat).
+3. **Avatar ikon**: jika atlet belum memuat naik gambar, avatar memaparkan ikon atlet SVG
+   (`avatarIkon(kelas)`, `.avatar-ikon`) dalam senarai atlet, borang profil, app atlet, dan cetakan PDF profil
+   (`.cetak-foto-kosong`). Inisial tidak lagi digunakan sebagai avatar lalai.

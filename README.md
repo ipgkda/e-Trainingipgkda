@@ -29,7 +29,7 @@ IPG Kampus Darulaman (MSIPGM 2026).
 8. **PDF** — eksport cetak profil atlet dan pelan acara melalui dialog cetak pelayar.
 9. **Analisis** — graf interaktif (SVG tanpa pustaka luar): beban mingguan, ACWR 7:28 dengan zon risiko,
    pematuhan pelan, monotoni & strain, trend prestasi (ujian masa/PB), antropometri dan kalendar konsistensi;
-   ringkasan pasukan atau setiap atlet; panel AI DeepSeek melalui TokenRouter (kunci API disimpan dalam pelayar sahaja).
+   ringkasan pasukan atau setiap atlet; panel AI DeepSeek melalui TokenRouter melalui proksi Apps Script (kunci API dalam Script Properties, bukan dalam app).
 10. **Hantar ke Sheet** — hantar pelan acara/larian (dengan fasa) ke Google Sheet jurulatih melalui API Apps Script.
 11. **App Atlet** (`app-atlet.html`) — atlet buka https://ipgkda.github.io/e-Trainingipgkda/app-atlet.html,
     masukkan kod jemputan, pilih nama, isi biodata/antropometri, muat naik gambar dan log sesi. Log tanpa internet
@@ -75,3 +75,13 @@ diuruskan untuk tujuan latihan sukan sahaja.
 - Dua tema: **terang** dan **gelap** (ikut sistem; butang tukar dalam kepala, pilihan disimpan dalam `localStorage`).
 - Aksen mengikut fasa latihan: **Asas** hijau · **Khusus** amber · **Puncak** merah · **Taper** biru.
 - Kedua-dua app menggunakan sistem token yang sama; tiada CDN/fon luar.
+
+## AI (DeepSeek/TokenRouter)
+
+1. Dalam Google Sheet: menu **e-Training IPGKDA → 4) Tetapkan kunci API AI** dan tampal kunci (disimpan dalam Script Properties Apps Script, bukan dalam Sheet atau repo).
+2. Tampal semula `gas/Code.gs` dan deploy semula Web App.
+3. Dalam app jurulatih: tab **Analisis** → pilih atlet → **Jana analisis AI**.
+
+## Avatar
+
+Atlet yang belum memuat naik gambar dipaparkan dengan **ikon atlet** dalam senarai, profil, app atlet dan cetakan PDF.

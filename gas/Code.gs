@@ -23,8 +23,10 @@
 
 const SHEET_ID  = '1YnBPzEIn36WYlIecR2VU2I_A0FzoMoPtGtWm4UxzpVE';
 const FOLDER_ID = '1cJL1MWTBbK9hKPQbNSwiAWNnGfw4yN10'; // folder Drive gambar atlet
-const VERSI     = '1.2.0';
+const VERSI     = '1.4.0';
 const TZ        = 'Asia/Kuala_Lumpur';
+const AI_URL    = 'https://api.tokenrouter.com/v1'; // proksi AI: pelayar -> Apps Script -> TokenRouter
+const AI_MODEL  = 'deepseek/deepseek-v4.1-flash-1214-free';
 
 const HEADERS = {
   Atlet: [
@@ -61,10 +63,11 @@ const MEDAN_ANTRO = [
  * ===================================================================== */
 function onOpen() {
   SpreadsheetApp.getUi()
-    .createMenu('Latihan Serius')
+    .createMenu('e-Training IPGKDA')
     .addItem('1) Setup tab & header', 'setupMenu')
     .addItem('2) Import 20 atlet MSIPGM', 'importAtletBenihMenu')
     .addItem('3) Kod jemputan baharu', 'resetKodMenu')
+    .addItem('4) Tetapkan kunci API AI', 'tetapkanKunciAiMenu')
     .addSeparator()
     .addItem('Semak status', 'statusMenu')
     .addToUi();
@@ -73,6 +76,18 @@ function onOpen() {
 function setupMenu() { SpreadsheetApp.getUi().alert(setup()); }
 function resetKodMenu() { SpreadsheetApp.getUi().alert(resetKodJemputan()); }
 function importAtletBenihMenu() { SpreadsheetApp.getUi().alert(importAtletBenih()); }
+function tetapkanKunciAiMenu() {
+  const ui = SpreadsheetApp.getUi();
+  const props = PropertiesService.getScriptProperties();
+  const jawab = ui.prompt('Kunci API AI',
+    'Tampal kunci API (TokenRouter) di sini. Kunci disimpan dalam Properties Apps Script, bukan dalam Sheet atau fail awam.',
+    ui.ButtonSet.OK_CANCEL);
+  if (jawab.getSelectedButton() !== ui.Button.OK) return;
+  const kunci = String(jawab.getResponseText() || '').trim();
+  if (!kunci) { ui.alert('Kunci tidak disimpan (kosong).'); return; }
+  props.setProperty('kunciAI', kunci);
+  ui.alert('Kunci API AI disimpan. Panel Analisis dalam app boleh digunakan sekarang.');
+}
 function statusMenu() {
   const ss = ss_();
   const baris = [];
@@ -308,6 +323,50 @@ function apiGetLog_(data) {
 /* =====================================================================
  * UTILITI
  * ===================================================================== */
+/**
+ * Proksi AI (v1.6.1): pelayar -> Apps Script -> TokenRouter.
+ * Kunci API disimpan dalam Properties Apps Script (menu 4), tidak pernah dihantar ke app.
+ */
+function apiAiChat_(data) {
+  semakKod_(data.kod);
+  const prompt = String(data.prompt || '');
+  if (!prompt.trim()) return { ok: false, error: 'Prompt kosong.' };
+  if (prompt.length > 24000) return { ok: false, error: 'Prompt terlalu panjang (maksimum 24000 aksara).' };
+  const props = PropertiesService.getScriptProperties();
+  const kunci = String(props.getProperty('kunciAI') || '').trim();
+  if (!kunci) {
+    return { ok: false, error: 'Kunci API AI belum ditetapkan. Dalam Sheet: menu e-Training IPGKDA → 4) Tetapkan kunci API AI.' };
+  }
+  const model = String(props.getProperty('modelAI') || AI_MODEL);
+  const muatan = {
+    model: model,
+    messages: [
+      { role: 'system', content: 'Anda jurulatih sains sukan (strength & conditioning) untuk atlet olahraga IPG Kampus Darulaman. Jawab dalam Bahasa Melayu Malaysia.' },
+      { role: 'user', content: prompt }
+    ],
+    temperature: 0.4
+  };
+  const jawab = UrlFetchApp.fetch(AI_URL.replace(/\/+$/, '') + '/chat/completions', {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { Authorization: 'Bearer ' + kunci },
+    payload: JSON.stringify(muatan),
+    muteHttpExceptions: true
+  });
+  const kodHttp = jawab.getResponseCode();
+  const teks = jawab.getContentText();
+  let obj = null;
+  try { obj = JSON.parse(teks); } catch (e) { obj = null; }
+  if (kodHttp !== 200) {
+    const mesej = obj && obj.error && (obj.error.message || obj.error) ? (obj.error.message || obj.error) : ('HTTP ' + kodHttp);
+    return { ok: false, error: 'AI membalas ralat: ' + mesej };
+  }
+  if (!obj || !obj.choices || !obj.choices[0] || !obj.choices[0].message || typeof obj.choices[0].message.content !== 'string') {
+    return { ok: false, error: 'Balasan AI tidak sah (tiada choices[0].message.content).' };
+  }
+  return { ok: true, teks: obj.choices[0].message.content.trim(), model: obj.model || model };
+}
+
 function ss_() { return SpreadsheetApp.openById(SHEET_ID); }
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
@@ -474,6 +533,7 @@ function doPost(e) {
       case 'getTugasan':  return json_(apiGetTugasan_(data));
       case 'padamPelan':  return json_(apiPadamPelan_(data));
       case 'getLog':      return json_(apiGetLog_(data));
+      case 'aiChat':      return json_(apiAiChat_(data));
       default:            return json_({ ok: false, error: 'Aksi tidak dikenali: ' + String(data.action || '') });
     }
   } catch (err) {

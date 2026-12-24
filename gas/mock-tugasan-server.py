@@ -65,6 +65,17 @@ def proses(m):
             "dihantarPada": "2026-12-24T14:10:00.000Z",
         }
         return {"ok": True, "idPelan": p.get("idPelan", ""), "jumlahSesi": sesi, "minggu": p.get("minggu", 0)}
+    if aksi == "aiChat":
+        if m.get("kod") != "TESTKOD":
+            return {"ok": False, "error": "Kod jemputan tidak sah."}
+        prompt = str(m.get("prompt") or "")
+        if not prompt.strip():
+            return {"ok": False, "error": "Prompt kosong."}
+        return {
+            "ok": True,
+            "teks": "Analisis tiruan (pelayan tempatan):\n1. Beban 7 hari meningkat berbanding minggu lalu.\n2. ACWR dalam zon optimum (0.8-1.3).\n3. Kekalkan satu hari pemulihan aktif.",
+            "model": "deepseek/deepseek-v4.1-flash-1214-free",
+        }
     if aksi == "getLog":
         if m.get("kod") != "TESTKOD":
             return {"ok": False, "error": "Kod jemputan tidak sah."}

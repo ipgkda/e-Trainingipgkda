@@ -625,6 +625,18 @@ input[type="file"].sr-only {
   letter-spacing: 0.02em;
 }
 
+.avatar-ikon {
+  background: var(--surface-2);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+
+.avatar-ikon svg {
+  width: 62%;
+  height: 62%;
+  display: block;
+}
+
 /* Kiraan automatik */
 .kiraan {
   border: 1px solid var(--border);
@@ -1859,6 +1871,8 @@ table.jadual {
   .cetak-sahaja h2 { font-size: 12.5pt; margin: 6mm 0 2mm; border-bottom: 1px solid #000; padding-bottom: 1mm; }
   .cetak-sahaja h3 { font-size: 10.5pt; margin: 3.5mm 0 1.5mm; }
   .cetak-foto { float: right; width: 30mm; height: 30mm; object-fit: cover; border: 1px solid #000; margin: 0 0 3mm 4mm; }
+  .cetak-foto-kosong { display: grid; place-items: center; color: #555; }
+  .cetak-foto-kosong svg { width: 18mm; height: 18mm; }
   .cetak-jadual { width: 100%; border-collapse: collapse; margin: 1.5mm 0 3mm; page-break-inside: avoid; }
   .cetak-jadual th, .cetak-jadual td { border: 1px solid #555; padding: 1.2mm 1.8mm; text-align: left; vertical-align: top; font-size: 9.5pt; }
   .cetak-jadual thead th { background: #e6e6e6 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
