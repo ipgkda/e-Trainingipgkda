@@ -439,9 +439,9 @@ Pemilik: pekerja-integrasi (fail `src/ui.js` dan `src/styles.css` sahaja; JANGAN
 ## v1.4.0 (label keluaran 2026.12.24-5) — Jenama e-Training IPGKDA & pemindahan repo
 - Semua teks jenama "Latihan Serius" ditukar kepada **"e-Training IPGKDA"** (tajuk app jurulatih, app atlet, menu Sheet `e-Training IPGKDA`, teks cetak/PDF, README, SPEC).
 - Fail binaan utama dinamakan `e-training-ipgkda.html` (dahulu `app-latihan-serius.html`); `index.html` dalam repo awam ialah salinan app jurulatih.
-- Semua fail dipindahkan ke repo awam `ipgkda/e-Traningipgkda` (GitHub Pages aktif):
-  - App jurulatih: https://ipgkda.github.io/e-Traningipgkda/ (`index.html`)
-  - App atlet: https://ipgkda.github.io/e-Traningipgkda/app-atlet.html
+- Semua fail dipindahkan ke repo awam `ipgkda/e-Trainingipgkda` (GitHub Pages aktif):
+  - App jurulatih: https://ipgkda.github.io/e-Trainingipgkda/ (`index.html`)
+  - App atlet: https://ipgkda.github.io/e-Trainingipgkda/app-atlet.html
 - Repo lama app atlet `ipgkda/latihan-serius-atlet` telah dipadam; repo privat `ipgkda/app-latihan-serius` dibiarkan sebagai salinan sandaran.
 - Nama storan dalaman (IndexedDB `latihan-serius`, localStorage `settings`/`ls_*`) dikekalkan supaya data sedia ada dalam pelayar tidak hilang.
 - Versi: app jurulatih `VERSI_APP = "1.4.0"`, `Code.gs` `VERSI = '1.3.0'`, app atlet `v1.3.0`.

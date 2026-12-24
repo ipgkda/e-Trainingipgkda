@@ -7,9 +7,9 @@ IPG Kampus Darulaman (MSIPGM 2026).
 
 ## Pautan utama
 
-- **App jurulatih (GitHub Pages):** https://ipgkda.github.io/e-Traningipgkda/ (fail `index.html`)
-- **App atlet (GitHub Pages):** https://ipgkda.github.io/e-Traningipgkda/app-atlet.html
-- **Repo:** https://github.com/ipgkda/e-Traningipgkda
+- **App jurulatih (GitHub Pages):** https://ipgkda.github.io/e-Trainingipgkda/ (fail `index.html`)
+- **App atlet (GitHub Pages):** https://ipgkda.github.io/e-Trainingipgkda/app-atlet.html
+- **Repo:** https://github.com/ipgkda/e-Trainingipgkda
 
 ## Ciri
 
@@ -28,7 +28,7 @@ IPG Kampus Darulaman (MSIPGM 2026).
 7. **Beban** — log sRPE (minit × RPE) dan papan pemuka ACWR (akut 7 hari : kronik 28 hari ÷ 4).
 8. **PDF** — eksport cetak profil atlet dan pelan acara melalui dialog cetak pelayar.
 9. **Hantar ke Sheet** — hantar pelan acara/larian (dengan fasa) ke Google Sheet jurulatih melalui API Apps Script.
-10. **App Atlet** (`app-atlet.html`) — atlet buka https://ipgkda.github.io/e-Traningipgkda/app-atlet.html,
+10. **App Atlet** (`app-atlet.html`) — atlet buka https://ipgkda.github.io/e-Trainingipgkda/app-atlet.html,
     masukkan kod jemputan, pilih nama, isi biodata/antropometri, muat naik gambar dan log sesi. Log tanpa internet
     masuk antrian dan dihantar kemudian.
 
@@ -46,7 +46,7 @@ IPG Kampus Darulaman (MSIPGM 2026).
 ## Buka app
 
 - Buka fail `e-training-ipgkda.html` (app jurulatih) atau `index.html` (salinan sama) terus dalam pelayar
-  (Chrome/Edge/Firefox), atau guna https://ipgkda.github.io/e-Traningipgkda/.
+  (Chrome/Edge/Firefox), atau guna https://ipgkda.github.io/e-Trainingipgkda/.
 - Semua data luar talian disimpan dalam pelayar peranti itu sahaja (IndexedDB `latihan-serius` + localStorage
   `settings`), dengan eksport/import JSON. Data pelan/jurulatih boleh dihantar ke Google Sheet melalui tab **Data**.
 
