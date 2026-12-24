@@ -7,14 +7,27 @@
 <title>e-Training IPGKDA — Atlet</title>
 <style>
   :root {
-    --bg: #f6f7f9; --sel: #ffffff; --sel2: #f0f2f5; --sempadan: #d9dde3;
-    --teks: #14181f; --redup: #5b6572; --utama: #1d4ed8; --utama-teks: #ffffff;
-    --berjaya: #15803d; --amaran: #b45309; --bahaya: #b91c1c; --bulat: 14px;
+    color-scheme: light;
+    --bg: #f3f4f6; --sel: #ffffff; --sel2: #eaecef; --sempadan: #d3d8df;
+    --teks: #0f1418; --redup: #5b6673; --utama: #11181e; --utama-teks: #ffffff;
+    --berjaya: #16794c; --amaran: #935c00; --bahaya: #b3261e; --bulat: 14px;
+    --fasa-asas: #1f7a4d; --fasa-khusus: #b06a00; --fasa-puncak: #c22f2f; --fasa-taper: #1f5fbf;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #0f1319; --sel: #171c24; --sel2: #1f2631; --sempadan: #2c3440;
-      --teks: #e8ecf1; --redup: #98a3b2; --utama: #3b82f6; --utama-teks: #ffffff;
-      --berjaya: #34d399; --amaran: #fbbf24; --bahaya: #f87171; }
+    :root:not([data-tema="terang"]) {
+      color-scheme: dark;
+      --bg: #0b0f13; --sel: #131920; --sel2: #1b232c; --sempadan: #2a3641;
+      --teks: #e7edf3; --redup: #97a6b5; --utama: #e7edf3; --utama-teks: #0b1015;
+      --berjaya: #4cc38a; --amaran: #e2a33f; --bahaya: #ff7064;
+      --fasa-asas: #4cc38a; --fasa-khusus: #e2a33f; --fasa-puncak: #ff7a6e; --fasa-taper: #6ea8ff;
+    }
+  }
+  :root[data-tema="gelap"] {
+    color-scheme: dark;
+    --bg: #0b0f13; --sel: #131920; --sel2: #1b232c; --sempadan: #2a3641;
+    --teks: #e7edf3; --redup: #97a6b5; --utama: #e7edf3; --utama-teks: #0b1015;
+    --berjaya: #4cc38a; --amaran: #e2a33f; --bahaya: #ff7064;
+    --fasa-asas: #4cc38a; --fasa-khusus: #e2a33f; --fasa-puncak: #ff7a6e; --fasa-taper: #6ea8ff;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
@@ -93,6 +106,46 @@
   .petak.aktif { background: var(--utama); border-color: var(--utama); }
   .graf-tip { position: fixed; z-index: 98; max-width: 220px; background: var(--sel); color: var(--teks); border: 1px solid var(--sempadan); border-radius: 8px; padding: 6px 9px; font-size: 12px; line-height: 1.35; box-shadow: 0 6px 18px rgba(0,0,0,.18); pointer-events: none; }
   .graf-tip[hidden] { display: none; }
+  /* ---------- Lapisan UX moden v1.6.0 ---------- */
+  body { -webkit-font-smoothing: antialiased; letter-spacing: -0.005em; }
+  header.kepala { background: color-mix(in srgb, var(--bg) 86%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.25); backdrop-filter: blur(14px) saturate(1.25); }
+  .kepala-isi { padding: 9px 14px; }
+  .lencana-jenama { border-radius: 10px; background: var(--utama); color: var(--utama-teks); }
+  .kepala-kanan { display: flex; align-items: center; gap: 8px; }
+  .btn-ikon { width: 38px; min-height: 38px; padding: 0; border-radius: 11px; display: inline-grid; place-items: center; }
+  .btn-ikon svg { width: 17px; height: 17px; }
+  .ikon-ke-gelap { display: block; }
+  .ikon-ke-terang { display: none; }
+  :root[data-tema="gelap"] .ikon-ke-gelap { display: none; }
+  :root[data-tema="gelap"] .ikon-ke-terang { display: block; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-tema="terang"]) .ikon-ke-gelap { display: none; }
+    :root:not([data-tema="terang"]) .ikon-ke-terang { display: block; }
+  }
+  .panel { box-shadow: 0 1px 2px rgba(15, 20, 24, .05), 0 10px 26px -20px rgba(15, 20, 24, .28); animation: masuk .26s cubic-bezier(.2,.7,.2,1) both; transition: border-color .15s ease, box-shadow .2s ease; }
+  @keyframes masuk { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .btn { transition: background-color .15s ease, border-color .15s ease, transform .12s ease; }
+  .btn:hover { transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .btn-utama { box-shadow: 0 8px 18px -12px color-mix(in srgb, var(--utama) 70%, transparent); }
+  .kad-atlet { transition: border-color .15s ease, transform .12s ease, box-shadow .15s ease; }
+  .kad-atlet:hover { transform: translateY(-1px); box-shadow: 0 10px 24px -18px rgba(15, 20, 24, .35); }
+  .sub-btn { transition: background-color .15s ease, color .15s ease; }
+  .kpi { background: var(--sel); }
+  .kpi-nilai { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .fasa-asas { --fasa: var(--fasa-asas); }
+  .fasa-khusus { --fasa: var(--fasa-khusus); }
+  .fasa-puncak { --fasa: var(--fasa-puncak); }
+  .fasa-taper { --fasa: var(--fasa-taper); }
+  .lencana[class*="fasa-"] { color: var(--fasa); border-color: var(--fasa); background: color-mix(in srgb, var(--fasa) 13%, transparent); }
+  .minggu[class*="fasa-"] { border-left: 3px solid var(--fasa); }
+  .toast { border-radius: 12px; }
+  .jalur-fasa { height: 3px; background: linear-gradient(90deg, var(--fasa-asas) 0 25%, var(--fasa-khusus) 25% 50%, var(--fasa-puncak) 50% 75%, var(--fasa-taper) 75% 100%); opacity: .9; }
+  .btn:not(.btn-utama):not(.btn-ikon) { background: transparent; }
+  .btn:not(.btn-utama):not(.btn-ikon):hover { background: var(--sel2); }
+  .sub-tab { background: var(--sel); border: 1px solid var(--sempadan); border-radius: 999px; padding: 4px; gap: 4px; }
+  .sub-btn { border: 0; background: transparent; }
+  .sub-btn[aria-selected="true"] { background: var(--utama); color: var(--utama-teks); }
   @media (prefers-reduced-motion: reduce) { * { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
 </style>
 </head>
@@ -100,8 +153,15 @@
 <header class="kepala">
   <div class="kepala-isi">
     <div class="jenama"><span class="lencana-jenama">eT</span><span>e-Training IPGKDA <span class="kepala-nota">· IPGK Darulaman</span></span></div>
-    <span class="kecil">v1.3.0</span>
+    <div class="kepala-kanan">
+      <button type="button" class="btn btn-kecil btn-ikon" data-action="tukar-tema" aria-label="Tukar tema terang/gelap" title="Tukar tema">
+        <svg class="ikon-ke-gelap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+        <svg class="ikon-ke-terang" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </button>
+      <span class="kecil">v1.6.0</span>
+    </div>
   </div>
+  <div class="jalur-fasa" aria-hidden="true"></div>
 </header>
 <main id="app" aria-live="polite"></main>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
@@ -193,6 +253,25 @@
   /* ---------- storan tempatan ---------- */
   function bacaLS(k, lalai) { try { var v = localStorage.getItem(k); return v === null ? lalai : v; } catch (e) { return lalai; } }
   function tulisLS(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  var LS_TEMA = "tema";
+  function temaEfektif() {
+    var t = document.documentElement.getAttribute("data-tema");
+    if (t === "gelap" || t === "terang") return t;
+    try { return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "gelap" : "terang"; } catch (e) { return "terang"; }
+  }
+  function gunaTema(t) {
+    if (t === "gelap" || t === "terang") { document.documentElement.setAttribute("data-tema", t); tulisLS(LS_TEMA, t); }
+    else document.documentElement.removeAttribute("data-tema");
+  }
+  function tukarTema() { gunaTema(temaEfektif() === "gelap" ? "terang" : "gelap"); }
+  function kelasFasa(nama) {
+    var t = String(nama || "").toLowerCase();
+    if (t.indexOf("asas") >= 0) return "fasa-asas";
+    if (t.indexOf("khusus") >= 0 || t.indexOf("bina") >= 0) return "fasa-khusus";
+    if (t.indexOf("puncak") >= 0) return "fasa-puncak";
+    if (t.indexOf("taper") >= 0) return "fasa-taper";
+    return "";
+  }
   function bacaAntrian() {
     try { var a = JSON.parse(bacaLS(LS_ANTRIAN, "[]")); return Array.isArray(a) ? a : []; } catch (e) { return []; }
   }
@@ -694,8 +773,8 @@
       var fasa = list[0] ? (list[0].fasa || "") : "";
       var buka = state.buka["w" + w] === true;
       var jumMin = list.reduce(function (s, x) { return s + (Number(x.tempohMinit) || 0); }, 0);
-      h += '<div class="minggu"><button type="button" class="minggu-kepala" aria-expanded="' + (buka ? "true" : "false") + '" data-action="toggle-minggu" data-kunci="w' + esc(w) + '">' +
-        '<span><strong>Minggu ' + esc(w) + '</strong> <span class="lencana lencana-utama">' + esc(fasa) + '</span></span>' +
+      h += '<div class="minggu ' + kelasFasa(fasa) + '"><button type="button" class="minggu-kepala" aria-expanded="' + (buka ? "true" : "false") + '" data-action="toggle-minggu" data-kunci="w' + esc(w) + '">' +
+        '<span><strong>Minggu ' + esc(w) + '</strong> <span class="lencana lencana-utama ' + kelasFasa(fasa) + '">' + esc(fasa) + '</span></span>' +
         '<span class="klik-turun">' + esc(list.length) + ' sesi' + (jumMin ? ' · ' + esc(jumMin) + ' min' : '') + ' ' + (buka ? '▴' : '▾') + '</span></button>';
       if (buka) {
         h += '<div class="minggu-isi">' + list.map(function (s) {
@@ -1106,7 +1185,8 @@
     var b = e.target && e.target.closest ? e.target.closest("[data-action]") : null;
     if (!b) return;
     var aksi = b.getAttribute("data-action");
-    if (aksi === "pilih-atlet") pilihAtlet(b.getAttribute("data-id"));
+    if (aksi === "tukar-tema") tukarTema();
+    else if (aksi === "pilih-atlet") pilihAtlet(b.getAttribute("data-id"));
     else if (aksi === "tukar-kod") {
       try { localStorage.removeItem(LS_KOD); } catch (err) {}
       state.kod = ""; state.skrin = "sambung"; state.muatMesej = ""; render();
@@ -1213,6 +1293,8 @@
 
   /* ---------- init ---------- */
   function init() {
+    var temaAwal = bacaLS(LS_TEMA, "");
+    if (temaAwal === "gelap" || temaAwal === "terang") document.documentElement.setAttribute("data-tema", temaAwal);
     state.apiUrl = bacaLS(LS_API, "") || API_LALAI;
     state.kod = bacaLS(LS_KOD, "") || "";
     state.skrin = "sambung";

@@ -517,3 +517,33 @@ Semua fungsi terima log bentuk sama seperti `computeACWR` (entries `{athleteId, 
 - `node gas/uji-mock.mjs` — 66 ujian sedia ada + ujian `getLog`.
 - `node build.mjs` → `e-training-ipgkda.html`; `node --check` skrip inline app jurulatih & app atlet.
 - Ujian pelayar: tab Analisis (6 graf, tooltip, tukar atlet, simpan tetapan AI tanpa kunci sebenar, ralat API dipaparkan bila kunci salah).
+
+## v1.6.0 (label `2026.12.25-2`) — UX MODEN: DUA TEMA, AKSEN FASA, KEDUA-DUA APP
+
+Keputusan Bos: dua tema (terang + gelap, ikut sistem + butang tukar); aksen ikut fasa latihan
+(Asas hijau, Khusus amber, Puncak merah, Taper biru); skop kedua-dua app serentak.
+
+1. **Tema**
+   - `src/styles.css`: token `:root` (terang), `@media (prefers-color-scheme: dark) :root:not([data-tema="terang"])`
+     dan `:root[data-tema="gelap"]`. Atribut `data-tema` diletakkan pada `<html>`.
+   - `app-atlet.html`: token yang sama dalam gaya inline.
+   - Butang `data-action="tukar-tema"` dalam kepala kedua-dua app; pilihan disimpan `localStorage["tema"]`
+     (`""` = ikut sistem). Ikon matahari/bulan menunjukkan tema yang akan ditukar.
+2. **Aksen fasa**
+   - Pemboleh ubah `--fasa-asas`, `--fasa-khusus`, `--fasa-puncak`, `--fasa-taper` (terang & gelap).
+   - Kelas `.fasa-asas`/`.fasa-khusus`/`.fasa-puncak`/`.fasa-taper` menetapkan `--fasa`; digunakan pada
+     `.fasa-nama`, `.senarai-fasa li`, `.lencana-fasa` dan `.minggu` (sempadan kiri 3 px).
+   - Enjin/UI: `kelasFasa(nama)` dalam `src/ui.js` dan `app-atlet.html` (Asas/Khusus/Bina/Puncak/Taper).
+3. **Gaya moden**
+   - Kepala + tab melekit berkaca (`backdrop-filter`), jenama "eT" dalam tile, sub tajuk.
+   - Jalur fasa periodisasi 3 px di bawah tab (identiti app latihan).
+   - Panel radius 14 px, bayang halus, animasi masuk `@keyframes masuk`; butang/kad mempunyai
+     keadaan hover/aktif; `prefers-reduced-motion` dihormati.
+   - App jurulatih: senarai atlet boleh tatal dalaman (desktop), panel butiran melekit, lencana kosong
+     (BMI/PDPA direkod) disembunyikan, kiraan "Menunjukkan …" hanya dipaparkan semasa carian.
+4. **AI**
+   - Lalai provider bertukar daripada OpenRouter kepada **TokenRouter** `https://api.tokenrouter.com/v1`
+     (model lalai `deepseek/deepseek-v4.1-flash-1214-free`); tetapan lama dimigrasi automatik.
+   - AMARAN: TokenRouter memulangkan 403 Cloudflare untuk permintaan dengan `Origin` pelayar (tiada CORS),
+     jadi panggilan terus dari halaman ini gagal dengan "Tidak dapat menghubungi AI". Untuk produksi,
+     gunakan proksi Apps Script (`aiChat`) atau provider yang membenarkan CORS.

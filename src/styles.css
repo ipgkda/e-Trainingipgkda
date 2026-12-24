@@ -5,50 +5,87 @@
    ===================================================================== */
 
 :root {
-  color-scheme: light dark;
-  --bg: #f2f5f9;
+  color-scheme: light;
+  --bg: #f3f4f6;
   --surface: #ffffff;
-  --surface-2: #eaeff5;
-  --border: #c9d3e0;
-  --text: #16202c;
-  --muted: #52627a;
-  --primary: #0b5cab;
+  --surface-2: #eaecef;
+  --border: #d3d8df;
+  --text: #0f1418;
+  --muted: #5b6673;
+  --primary: #11181e;
   --primary-fg: #ffffff;
-  --success: #146c43;
-  --warning: #8a5800;
+  --success: #16794c;
+  --warning: #935c00;
   --danger: #b3261e;
-  --chart-1: #0b5cab;
-  --chart-2: #146c43;
-  --chart-3: #8a5800;
-  --chart-4: #743a9c;
-  --chart-5: #0d6f7d;
-  --latar-gelap: rgba(10, 18, 28, 0.55);
-  --bayang: 0 1px 2px rgba(16, 24, 40, 0.08), 0 2px 6px rgba(16, 24, 40, 0.06);
-  --jejari: 10px;
-  --jejari-kecil: 7px;
+  --chart-1: #1f5fbf;
+  --chart-2: #1f7a4d;
+  --chart-3: #b06a00;
+  --chart-4: #c22f2f;
+  --chart-5: #0e6f7d;
+  --fasa-asas: #1f7a4d;
+  --fasa-khusus: #b06a00;
+  --fasa-puncak: #c22f2f;
+  --fasa-taper: #1f5fbf;
+  --latar-gelap: rgba(10, 16, 22, 0.55);
+  --bayang: 0 1px 2px rgba(15, 20, 24, 0.06), 0 10px 26px -18px rgba(15, 20, 24, 0.25);
+  --jejari: 14px;
+  --jejari-kecil: 10px;
 }
 
+/* Tema gelap: ikut sistem melainkan <html data-tema="terang"> */
 @media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0e141b;
-    --surface: #161e28;
-    --surface-2: #1f2936;
-    --border: #364556;
-    --text: #e9eff6;
-    --muted: #a8b7c9;
-    --primary: #7fb8f6;
-    --primary-fg: #07131f;
-    --success: #6fd39b;
-    --warning: #f0c36b;
-    --danger: #ff9d95;
-    --chart-1: #7fb8f6;
-    --chart-2: #6fd39b;
-    --chart-3: #f0c36b;
-    --chart-4: #c9a0f0;
-    --chart-5: #68cbd8;
-    --latar-gelap: rgba(0, 0, 0, 0.65);
-    --bayang: 0 1px 2px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.4);
+  :root:not([data-tema="terang"]) {
+    color-scheme: dark;
+    --bg: #0b0f13;
+    --surface: #131920;
+    --surface-2: #1b232c;
+    --border: #2a3641;
+    --text: #e7edf3;
+    --muted: #97a6b5;
+    --primary: #e7edf3;
+    --primary-fg: #0b1015;
+    --success: #4cc38a;
+    --warning: #e2a33f;
+    --danger: #ff7064;
+    --chart-1: #6ea8ff;
+    --chart-2: #4cc38a;
+    --chart-3: #e2a33f;
+    --chart-4: #ff7a6e;
+    --chart-5: #58c7d3;
+    --fasa-asas: #4cc38a;
+    --fasa-khusus: #e2a33f;
+    --fasa-puncak: #ff7a6e;
+    --fasa-taper: #6ea8ff;
+    --latar-gelap: rgba(0, 0, 0, 0.66);
+    --bayang: 0 1px 2px rgba(0, 0, 0, 0.5), 0 12px 30px -18px rgba(0, 0, 0, 0.78);
   }
+}
+
+/* Tema gelap pilihan pengguna (butang tukar tema) */
+:root[data-tema="gelap"] {
+  color-scheme: dark;
+  --bg: #0b0f13;
+  --surface: #131920;
+  --surface-2: #1b232c;
+  --border: #2a3641;
+  --text: #e7edf3;
+  --muted: #97a6b5;
+  --primary: #e7edf3;
+  --primary-fg: #0b1015;
+  --success: #4cc38a;
+  --warning: #e2a33f;
+  --danger: #ff7064;
+  --chart-1: #6ea8ff;
+  --chart-2: #4cc38a;
+  --chart-3: #e2a33f;
+  --chart-4: #ff7a6e;
+  --chart-5: #58c7d3;
+  --fasa-asas: #4cc38a;
+  --fasa-khusus: #e2a33f;
+  --fasa-puncak: #ff7a6e;
+  --fasa-taper: #6ea8ff;
+  --latar-gelap: rgba(0, 0, 0, 0.66);
+  --bayang: 0 1px 2px rgba(0, 0, 0, 0.5), 0 12px 30px -18px rgba(0, 0, 0, 0.78);
 }
 
 *,
@@ -1830,4 +1867,359 @@ table.jadual {
   .cetak-sesi td:nth-child(1), .cetak-sesi td:nth-child(4) { white-space: nowrap; }
   .cetak-kaki { margin-top: 6mm; border-top: 1px solid #555; padding-top: 2mm; font-size: 8.5pt; }
   .nota-kecil { font-size: 8.5pt; }
+}
+
+/* =====================================================================
+   LAPISAN UX MODEN v1.6.0
+   Dua tema (data-tema pada <html>), aksen ikut fasa latihan,
+   kepala melekit berkaca, kad legap, gerak halus. Tiada CDN/fon luar.
+   ===================================================================== */
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  letter-spacing: -0.005em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--chart-1);
+  outline-offset: 2px;
+}
+
+/* ---------- Kepala + tab melekit ---------- */
+.atas {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+  backdrop-filter: blur(14px) saturate(1.25);
+  border-bottom: 1px solid var(--border);
+}
+
+.kepala {
+  background: transparent;
+  border-bottom: 0;
+}
+
+.kepala-dalaman {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 1rem;
+  max-width: 1200px;
+}
+
+.jenama {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.jenama-tile {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--primary);
+  color: var(--primary-fg);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 0.92rem;
+  letter-spacing: -0.03em;
+}
+
+.jenama-teks {
+  min-width: 0;
+}
+
+.kepala h1 {
+  font-size: 1.05rem;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kepala-ipg {
+  display: none;
+}
+
+.kepala-nota {
+  display: none;
+}
+
+.jenama-sub {
+  margin: 0.05rem 0 0;
+  font-size: 0.74rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kepala-tindakan {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: none;
+}
+
+.btn-ikon {
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 12px;
+}
+
+.btn-ikon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.nav-tab {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 0.75rem 0.55rem;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.3rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.nav-tab::-webkit-scrollbar {
+  display: none;
+}
+
+.tab-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  padding: 0.45rem 0.8rem;
+  min-height: 38px;
+  font-weight: 620;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.tab-btn:hover {
+  background: var(--surface-2);
+  border-color: transparent;
+  color: var(--text);
+}
+
+.tab-btn.aktif {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-fg);
+}
+
+@media (min-width: 1080px) {
+  .nav-tab {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+}
+
+/* ---------- Kandungan & panel ---------- */
+.kandungan {
+  padding: 1rem 1rem 3.5rem;
+  gap: 1rem;
+}
+
+.kandungan > * {
+  animation: masuk 0.28s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes masuk {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.panel {
+  border-radius: var(--jejari);
+  border-color: color-mix(in srgb, var(--border) 82%, transparent);
+  padding: 1rem 1.05rem;
+  transition: border-color 0.15s ease, box-shadow 0.2s ease;
+}
+
+.panel:hover {
+  border-color: var(--border);
+}
+
+.panel h2 {
+  letter-spacing: -0.015em;
+}
+
+/* ---------- Butang ---------- */
+.btn {
+  border-radius: 11px;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.btn:hover {
+  transform: translateY(-1px);
+}
+
+.btn:active {
+  transform: translateY(0);
+}
+
+.btn-primary {
+  box-shadow: 0 8px 18px -12px color-mix(in srgb, var(--primary) 70%, transparent);
+}
+
+.btn-kecil {
+  border-radius: 10px;
+}
+
+/* ---------- Statistik ---------- */
+.stat {
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 0.7rem 0.8rem;
+  gap: 0.15rem;
+}
+
+.stat-label {
+  font-size: 0.68rem;
+  letter-spacing: 0.07em;
+}
+
+.stat-nilai {
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-nota {
+  font-size: 0.76rem;
+}
+
+/* ---------- Kad atlet ---------- */
+.kad-atlet {
+  border-radius: 12px;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.kad-atlet:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--bayang);
+}
+
+@media (max-width: 480px) {
+  .kepala-ipg {
+    display: inline-block;
+  }
+
+  .kepala h1 {
+    font-size: 0.98rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .kepala-dalaman {
+    padding: 0.55rem 0.75rem;
+  }
+
+  .jenama-tile {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+/* ---------- Aksen ikut fasa latihan ---------- */
+.fasa-asas {
+  --fasa: var(--fasa-asas);
+}
+
+.fasa-khusus {
+  --fasa: var(--fasa-khusus);
+}
+
+.fasa-puncak {
+  --fasa: var(--fasa-puncak);
+}
+
+.fasa-taper {
+  --fasa: var(--fasa-taper);
+}
+
+.fasa-nama[class*="fasa-"],
+.senarai-fasa li[class*="fasa-"] {
+  border-left-color: var(--fasa);
+}
+
+.lencana-fasa {
+  border-color: var(--fasa);
+  color: var(--fasa);
+  background: color-mix(in srgb, var(--fasa) 13%, transparent);
+}
+
+.minggu[class*="fasa-"] {
+  border-left: 3px solid var(--fasa);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kandungan > * {
+    animation: none;
+  }
+
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* Jalur fasa periodisasi — tanda identiti app latihan */
+.jalur-fasa {
+  height: 3px;
+  background: linear-gradient(90deg,
+    var(--fasa-asas) 0 25%,
+    var(--fasa-khusus) 25% 50%,
+    var(--fasa-puncak) 50% 75%,
+    var(--fasa-taper) 75% 100%);
+  opacity: 0.9;
+}
+
+/* Butang sekunder lebih krisp: garis sahaja, isi tidak kelabu */
+.btn:not(.btn-primary):not(.btn-bahaya) {
+  background: transparent;
+}
+
+.btn:not(.btn-primary):not(.btn-bahaya):hover {
+  background: var(--surface-2);
+}
+
+@media (min-width: 900px) {
+  .grid-atlet > .panel:nth-child(2) {
+    position: sticky;
+    top: 7.6rem;
+  }
+
+  .senarai-atlet {
+    max-height: calc(100vh - 15rem);
+    overflow-y: auto;
+    padding-right: 0.25rem;
+  }
+
+  .grid-atlet > .panel:nth-child(2) .kosong {
+    text-align: center;
+    padding: 2.4rem 1rem;
+  }
 }

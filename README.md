@@ -29,7 +29,7 @@ IPG Kampus Darulaman (MSIPGM 2026).
 8. **PDF** — eksport cetak profil atlet dan pelan acara melalui dialog cetak pelayar.
 9. **Analisis** — graf interaktif (SVG tanpa pustaka luar): beban mingguan, ACWR 7:28 dengan zon risiko,
    pematuhan pelan, monotoni & strain, trend prestasi (ujian masa/PB), antropometri dan kalendar konsistensi;
-   ringkasan pasukan atau setiap atlet; panel AI DeepSeek melalui OpenRouter (kunci API disimpan dalam pelayar sahaja).
+   ringkasan pasukan atau setiap atlet; panel AI DeepSeek melalui TokenRouter (kunci API disimpan dalam pelayar sahaja).
 10. **Hantar ke Sheet** — hantar pelan acara/larian (dengan fasa) ke Google Sheet jurulatih melalui API Apps Script.
 11. **App Atlet** (`app-atlet.html`) — atlet buka https://ipgkda.github.io/e-Trainingipgkda/app-atlet.html,
     masukkan kod jemputan, pilih nama, isi biodata/antropometri, muat naik gambar dan log sesi. Log tanpa internet
@@ -69,3 +69,9 @@ Sumber dalam `src/`: `engine.js` (enjin tulen, dual export), `ui.js` (UI), `styl
 Data atlet ialah data peribadi + data kesihatan di bawah **Akta Perlindungan Data Peribadi 2010**.
 `seeds/athletes.json` dan `src/seed.js` mengandungi nama penuh 20 atlet pendaftaran MSIPGM 2026 (tanpa nombor KP) —
 diuruskan untuk tujuan latihan sukan sahaja.
+
+## Tema & warna
+
+- Dua tema: **terang** dan **gelap** (ikut sistem; butang tukar dalam kepala, pilihan disimpan dalam `localStorage`).
+- Aksen mengikut fasa latihan: **Asas** hijau · **Khusus** amber · **Puncak** merah · **Taper** biru.
+- Kedua-dua app menggunakan sistem token yang sama; tiada CDN/fon luar.

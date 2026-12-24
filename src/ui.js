@@ -10,7 +10,7 @@
   "use strict";
 
   /* ---------- Pemalar ---------- */
-  const VERSI_APP = "1.5.0";
+  const VERSI_APP = "1.6.0";
   const DB_NAMA = "latihan-serius";
   const DB_VERSI = 1;
   const STOR_KV = "kv";
@@ -607,6 +607,7 @@
     sedia: false,
     sibuk: false,
     tab: "atlet",
+    tema: "",
     atlet: [],
     pelan: [],
     pelanAcara: [],
@@ -661,7 +662,7 @@
       status: "",
       ralat: "",
       sibuk: false,
-      ai: { kunci: "", url: "https://openrouter.ai/api/v1", model: "deepseek/deepseek-v4.1-flash-1214", sibuk: false, ralat: "", status: "", jawapan: "" }
+      ai: { kunci: "", url: "https://api.tokenrouter.com/v1", model: "deepseek/deepseek-v4.1-flash-1214-free", sibuk: false, ralat: "", status: "", jawapan: "" }
     },
     ujian: [],
     ujianForm: { tarikh: hariIniISO(), acara: "", jarakKm: "", masa: "" },
@@ -697,6 +698,65 @@
     } catch (e) {
       /* localStorage tidak tersedia — abaikan */
     }
+  }
+
+  /* ---------- Tema terang/gelap (localStorage: 'tema') ---------- */
+  const KUNCI_TEMA = "tema";
+
+  function bacaTema() {
+    try {
+      const t = localStorage.getItem(KUNCI_TEMA);
+      return (t === "gelap" || t === "terang") ? t : "";
+    } catch (e) { return ""; }
+  }
+
+  function simpanTema() {
+    try {
+      if (state.tema === "gelap" || state.tema === "terang") localStorage.setItem(KUNCI_TEMA, state.tema);
+      else localStorage.removeItem(KUNCI_TEMA);
+    } catch (e) { /* abaikan */ }
+  }
+
+  function temaEfektif() {
+    if (state.tema === "gelap" || state.tema === "terang") return state.tema;
+    try {
+      return (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "gelap" : "terang";
+    } catch (e) { return "terang"; }
+  }
+
+  function gunaTema() {
+    const akar = document.documentElement;
+    if (!akar) return;
+    if (state.tema === "gelap" || state.tema === "terang") akar.setAttribute("data-tema", state.tema);
+    else akar.removeAttribute("data-tema");
+  }
+
+  function ikonTema() {
+    if (temaEfektif() === "gelap") {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+    }
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>';
+  }
+
+  function tukarTema() {
+    state.tema = temaEfektif() === "gelap" ? "terang" : "gelap";
+    gunaTema();
+    simpanTema();
+    const b = document.querySelector('[data-action="tukar-tema"]');
+    if (b) {
+      b.innerHTML = ikonTema();
+      b.setAttribute("aria-label", temaEfektif() === "gelap" ? "Tukar ke tema terang" : "Tukar ke tema gelap");
+    }
+  }
+
+  /* ---------- Aksen fasa latihan ---------- */
+  function kelasFasa(nama) {
+    const t = String(nama || "").toLowerCase();
+    if (t.indexOf("asas") >= 0) return "fasa-asas";
+    if (t.indexOf("khusus") >= 0 || t.indexOf("bina") >= 0) return "fasa-khusus";
+    if (t.indexOf("puncak") >= 0) return "fasa-puncak";
+    if (t.indexOf("taper") >= 0) return "fasa-taper";
+    return "";
   }
 
   /* ---------- Sambungan Google Sheet (API) ---------- */
@@ -1021,14 +1081,27 @@
   /* =====================================================================
      TAB ANALISIS (v1.5.0) — graf interaktif, indikator prestasi & AI
      ===================================================================== */
-  const AI_URL_LALAI = "https://openrouter.ai/api/v1";
-  const AI_MODEL_LALAI = "deepseek/deepseek-v4.1-flash-1214";
+  const AI_URL_LALAI = "https://api.tokenrouter.com/v1";
+  const AI_URL_LAMA = "https://openrouter.ai/api/v1";
+  const AI_MODEL_LALAI = "deepseek/deepseek-v4.1-flash-1214-free";
   const KUNCI_AI_SETTINGS = "ai_settings";
 
   function bacaAiSettings() {
     try {
-      const o = JSON.parse(localStorage.getItem(KUNCI_AI_SETTINGS) || "{}");
-      return o && typeof o === "object" ? o : {};
+      let o = JSON.parse(localStorage.getItem(KUNCI_AI_SETTINGS) || "{}");
+      if (!o || typeof o !== "object") return {};
+      // migrasi lalai lama OpenRouter ke TokenRouter (hanya jika masih lalai lama)
+      let ubah = false;
+      if (typeof o.url === "string" && o.url.replace(/\/+$/, "") === AI_URL_LAMA) {
+        o = Object.assign({}, o, { url: AI_URL_LALAI });
+        ubah = true;
+      }
+      if (String(o.model || "") === "deepseek/deepseek-v4.1-flash-1214") {
+        o = Object.assign({}, o, { model: AI_MODEL_LALAI });
+        ubah = true;
+      }
+      if (ubah) { try { localStorage.setItem(KUNCI_AI_SETTINGS, JSON.stringify(o)); } catch (e2) { /* abaikan */ } }
+      return o;
     } catch (e) { return {}; }
   }
 
@@ -1441,7 +1514,7 @@
     const a = atletAnalitik();
     const adaKunci = !!String(ai.kunci || "").trim();
     return '<section class="panel" aria-labelledby="tajuk-ai">' +
-      '<h2 id="tajuk-ai">Analisis AI (DeepSeek melalui OpenRouter)</h2>' +
+      '<h2 id="tajuk-ai">Analisis AI (DeepSeek melalui TokenRouter)</h2>' +
       '<p class="nota-kecil">Kunci API disimpan dalam pelayar ini sahaja (localStorage <code>ai_settings</code>) dan hanya dihantar ke endpoint AI di bawah. Apabila "Jana analisis AI" ditekan, data atlet (termasuk nama penuh dan antropometri) dihantar ke AI. Pastikan atlet sudah bersetuju di bawah PDPA 2010.</p>' +
       '<div class="borang">' +
       '<div class="medan"><label for="ai-url">Base URL AI</label><input id="ai-url" type="url" spellcheck="false" value="' + esc(ai.url) + '" data-borang="ai" data-medan="url" placeholder="' + esc(AI_URL_LALAI) + '"></div>' +
@@ -1585,7 +1658,6 @@
       headers: {
         "Content-Type": "application/json",
         "Authorization": "Bearer " + kunci,
-        "HTTP-Referer": (typeof location !== "undefined" && location.origin && location.origin !== "null") ? location.origin : "https://ipgkda.github.io",
         "X-Title": "e-Training IPGKDA"
       },
       body: JSON.stringify({
@@ -1983,12 +2055,18 @@
 
   /* ---------- Shell & navigasi ---------- */
   function htmlShell() {
+    const gelap = temaEfektif() === "gelap";
     return '' +
+      '<div class="atas">' +
       '<header class="kepala"><div class="kepala-dalaman">' +
+      '<div class="jenama"><span class="jenama-tile" aria-hidden="true">eT</span>' +
+      '<div class="jenama-teks">' +
       '<h1>e-Training IPGKDA <span class="kepala-ipg">IPGK Darulaman</span></h1>' +
-      '<p class="kepala-nota">Biodata &amp; antropometri atlet, penjana pelan latihan larian, laras pelan dan musim pelbagai sukan. Berfungsi sepenuhnya luar talian.</p>' +
-      '<div class="tindakan tindakan-kepala">' +
-      '<a class="btn btn-kecil" href="app-atlet.html" target="_blank" rel="noopener">Buka App Atlet (pelajar) ↗</a>' +
+      '<p class="jenama-sub">Papan latihan jurulatih · MSIPGM 2026 · luar talian</p>' +
+      "</div></div>" +
+      '<div class="tindakan kepala-tindakan">' +
+      '<button type="button" class="btn btn-kecil btn-ikon" data-action="tukar-tema" title="Tukar tema terang/gelap" aria-label="' + (gelap ? "Tukar ke tema terang" : "Tukar ke tema gelap") + '">' + ikonTema() + "</button>" +
+      '<a class="btn btn-kecil" href="app-atlet.html" target="_blank" rel="noopener" title="Buka App Atlet (pelajar)">App Atlet ↗</a>' +
       "</div>" +
       "</div></header>" +
       '<nav class="nav-tab" aria-label="Navigasi utama">' +
@@ -1996,6 +2074,8 @@
         return '<button type="button" class="tab-btn" data-action="tab" data-tab="' + esc(t.id) + '">' + esc(t.label) + "</button>";
       }).join("") +
       "</nav>" +
+      '<div class="jalur-fasa" aria-hidden="true"></div>' +
+      "</div>" +
       '<main id="kandungan" class="kandungan" tabindex="-1"></main>' +
       '<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>' +
       '<div id="dialog-akar" class="dialog-akar" hidden></div>';
@@ -2022,6 +2102,9 @@
       if (aktif) {
         b.classList.add("aktif");
         b.setAttribute("aria-current", "page");
+        if (typeof b.scrollIntoView === "function") {
+          try { b.scrollIntoView({ inline: "nearest", block: "nearest" }); } catch (e) { /* abaikan */ }
+        }
       } else {
         b.classList.remove("aktif");
         b.removeAttribute("aria-current");
@@ -2111,7 +2194,7 @@
   function teksBilanganAtlet() {
     const n = atletDitapis().length;
     const j = state.atlet.length;
-    if (!state.carian) return "Menunjukkan " + n + " daripada " + j + " atlet.";
+    if (!state.carian) return "";
     return "Menunjukkan " + n + " daripada " + j + " atlet (carian: \"" + state.carian + "\").";
   }
 
@@ -2147,8 +2230,8 @@
         (umur === null ? " · umur —" : " · " + esc(umur) + " tahun") + "</span>" +
         '<span class="kad-meta">' + esc(a.acara || "Acara tidak dinyatakan") + "</span>" +
         '<span class="kad-lencana">' +
-        '<span class="lencana lencana-bmi">' + (bmi ? esc(bmi.teks) : "BMI —") + "</span>" +
-        (a.persetujuanPDPA ? '<span class="lencana lencana-pdpa">PDPA direkod</span>' : '<span class="lencana lencana-amaran">PDPA belum</span>') +
+        (bmi ? '<span class="lencana lencana-bmi">' + esc(bmi.teks) + "</span>" : "") +
+        (a.persetujuanPDPA ? "" : '<span class="lencana lencana-amaran">PDPA belum</span>') +
         (a.needsReview ? '<span class="lencana lencana-amaran">Perlu semakan</span>' : "") +
         "</span></span></button></li>";
     }).join("");
@@ -2641,7 +2724,7 @@
     if (!Array.isArray(phases) || !phases.length) return "";
     return "<h4>Fasa pelan</h4><ul class=\"senarai-fasa\">" +
       phases.map(function (p, i) {
-        return '<li class="warna-' + ((i % 5) + 1) + '"><strong>' + esc(p.name || "Fasa") + "</strong> · Minggu " +
+        return '<li class="warna-' + ((i % 5) + 1) + " " + kelasFasa(p.name) + '"><strong>' + esc(p.name || "Fasa") + "</strong> · Minggu " +
           esc(p.startWeek) + "–" + esc(p.endWeek) + " · " + esc(p.weeks) + " minggu</li>";
       }).join("") + "</ul>";
   }
@@ -2677,10 +2760,12 @@
       const sesi = Array.isArray(w.sessions) ? w.sessions : [];
       const adaLumba = sesi.some(function (s) { return s && s.type === "race"; });
       const kelas = ["minggu"];
+      if (kelasFasa(w.phase)) kelas.push(kelasFasa(w.phase));
       if (adaLumba) kelas.push("minggu-perlumbaan");
       if (w.isCutback) kelas.push("minggu-cutback");
       if (w.phase === "Taper") kelas.push("minggu-taper");
       const lencana = [];
+      if (w.phase) lencana.push('<span class="lencana lencana-fasa ' + kelasFasa(w.phase) + '">' + esc(w.phase) + "</span>");
       if (w.phase === "Taper") lencana.push('<span class="lencana lencana-taper">Taper</span>');
       if (w.isCutback) lencana.push('<span class="lencana lencana-pulih">Minggu pemulihan</span>');
       if (adaLumba) lencana.push('<span class="lencana lencana-lumba">Minggu perlumbaan</span>');
@@ -3290,7 +3375,7 @@
             return '<span class="chip" title="' + esc(ks.detail || "") + '">' + esc(ks.title || ks.discipline || "—") + "</span>";
           }).join("")
           : "—";
-        return "<tr><th scope=\"row\" data-label=\"Fasa\"><span class=\"fasa-nama warna-" + ((i % 5) + 1) + '">' + esc(p.name || "—") + "</span></th>" +
+        return "<tr><th scope=\"row\" data-label=\"Fasa\"><span class=\"fasa-nama warna-" + ((i % 5) + 1) + " " + kelasFasa(p.name) + '">' + esc(p.name || "—") + "</span></th>" +
           '<td data-label="Minggu">' + esc(minggu) + "</td>" +
           '<td data-label="Jam/minggu">' + esc(p.weeklyHours !== undefined ? fmt(p.weeklyHours, 1) + " jam" : "—") + "</td>" +
           '<td data-label="Fokus">' + esc(p.focus || "—") + "</td>" +
@@ -3518,7 +3603,7 @@
             return '<span class="chip" title="' + esc(ks.detail || "") + '">' + esc(teks || "—") + "</span>";
           }).join("")
           : "—";
-        return '<tr><th scope="row" data-label="Fasa"><span class="fasa-nama warna-' + ((i % 5) + 1) + '">' + esc(p.name || "—") + "</span></th>" +
+        return '<tr><th scope="row" data-label="Fasa"><span class="fasa-nama warna-' + ((i % 5) + 1) + " " + kelasFasa(p.name) + '">' + esc(p.name || "—") + "</span></th>" +
           '<td data-label="Minggu">' + esc(minggu) + "</td>" +
           '<td data-label="Fokus">' + esc(p.focus || "—") + "</td>" +
           '<td data-label="Sesi utama"><span class="chip-kumpulan">' + sesi + "</span></td></tr>";
@@ -3560,9 +3645,11 @@
       const sesi = Array.isArray(w.sessions) ? w.sessions : [];
       const adaSimulasi = sesi.some(function (s) { return s && (s.type === "simulasi" || s.component === "Simulasi"); });
       const kelas = ["minggu"];
+      if (kelasFasa(w.phase)) kelas.push(kelasFasa(w.phase));
       if (w.isPeak) kelas.push("minggu-perlumbaan");
       if (w.phase === "Taper") kelas.push("minggu-taper");
       const lencana = [];
+      if (w.phase) lencana.push('<span class="lencana lencana-fasa ' + kelasFasa(w.phase) + '">' + esc(w.phase) + "</span>");
       if (w.isPeak) lencana.push('<span class="lencana lencana-lumba">Minggu puncak</span>');
       if (w.phase === "Taper") lencana.push('<span class="lencana lencana-taper">Taper</span>');
       if (adaSimulasi) lencana.push('<span class="lencana lencana-lumba">Minggu kejohanan</span>');
@@ -4527,6 +4614,9 @@
       case "tab":
         tukarTab(sasaran.getAttribute("data-tab"));
         break;
+      case "tukar-tema":
+        tukarTema();
+        break;
       case "tambah-atlet":
         tambahAtlet();
         renderTab();
@@ -4973,6 +5063,8 @@
       return;
     }
     state.memulakan = true;
+    state.tema = bacaTema();
+    gunaTema();
     akar.innerHTML = htmlShell();
     pasangPendengar(akar);
     const s = bacaSettings();
