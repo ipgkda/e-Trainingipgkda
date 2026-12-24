@@ -10,7 +10,7 @@
   "use strict";
 
   /* ---------- Pemalar ---------- */
-  const VERSI_APP = "1.4.1";
+  const VERSI_APP = "1.4.2";
   const DB_NAMA = "latihan-serius";
   const DB_VERSI = 1;
   const STOR_KV = "kv";
@@ -882,7 +882,7 @@
             return '<option value="' + esc(id) + '"' + (id === String(h.idAtlet) ? " selected" : "") + ">" + esc(label) + "</option>";
           }).join("") + "</select></div>"
         : '<p class="kotak-amaran">Tiada senarai atlet. Uji sambungan dahulu di tab Data, kemudian tekan "Muat senarai atlet".</p>') +
-      (adaKod ? "" : '<p class="mesej-ralat">Kod jemputan belum diisi (tab Data).</p>') +
+      (adaKod ? "" : '<p class="mesej-ralat" role="alert">Kod jemputan belum diisi. <button type="button" class="btn btn-kecil" data-action="tab" data-tab="data">Buka tab Data &amp; isi kod</button></p>') +
       (state.sync.ralatHantar ? '<p class="mesej-ralat" role="alert">' + esc(state.sync.ralatHantar) + "</p>" : "") +
       '<div class="tindakan">' +
       '<button type="button" class="btn btn-primary" data-action="hantar-pelan-sheet"' + (bolehHantar ? "" : " disabled") + ">" + (state.sync.sibukHantar ? "Menghantar…" : "Hantar") + "</button>" +
