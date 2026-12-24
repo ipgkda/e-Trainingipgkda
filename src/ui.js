@@ -10,7 +10,7 @@
   "use strict";
 
   /* ---------- Pemalar ---------- */
-  const VERSI_APP = "1.4.0";
+  const VERSI_APP = "1.4.1";
   const DB_NAMA = "latihan-serius";
   const DB_VERSI = 1;
   const STOR_KV = "kv";
@@ -1327,6 +1327,9 @@
       '<header class="kepala"><div class="kepala-dalaman">' +
       '<h1>e-Training IPGKDA <span class="kepala-ipg">IPGK Darulaman</span></h1>' +
       '<p class="kepala-nota">Biodata &amp; antropometri atlet, penjana pelan latihan larian, laras pelan dan musim pelbagai sukan. Berfungsi sepenuhnya luar talian.</p>' +
+      '<div class="tindakan tindakan-kepala">' +
+      '<a class="btn btn-kecil" href="app-atlet.html" target="_blank" rel="noopener">Buka App Atlet (pelajar) ↗</a>' +
+      "</div>" +
       "</div></header>" +
       '<nav class="nav-tab" aria-label="Navigasi utama">' +
       SENARAI_TAB.map(function (t) {

@@ -323,6 +323,14 @@ img {
   border-color: var(--primary);
 }
 
+a.btn {
+  text-decoration: none;
+}
+
+.tindakan-kepala {
+  margin-top: 0.5rem;
+}
+
 .btn-primary {
   background: var(--primary);
   border-color: var(--primary);
