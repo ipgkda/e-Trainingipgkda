@@ -568,3 +568,24 @@ diselesaikan dengan cara ini.
 3. **Avatar ikon**: jika atlet belum memuat naik gambar, avatar memaparkan ikon atlet SVG
    (`avatarIkon(kelas)`, `.avatar-ikon`) dalam senarai atlet, borang profil, app atlet, dan cetakan PDF profil
    (`.cetak-foto-kosong`). Inisial tidak lagi digunakan sebagai avatar lalai.
+
+## v1.7.0 (label `2026.12.25-4`) — UX MODEN 2: PAPAN SKOR, TIPOGRAFI PAPARAN, AKSEN JENAMA
+
+Panduan reka bentuk: repo `nextlevelbuilder/ui-ux-pro-max-skill` (carian `--design-system` untuk
+"sports training athlete performance dashboard" → gaya Vibrant & Block-based, gerak Stagger List
+300–450ms, tipografi paparan besar, hover tegas, mod terang & gelap).
+
+1. **Papan skor pasukan** (tab Atlet, `htmlPapanSkor()`): 4 jubin `button.skor[data-action="tab"]` —
+   Atlet (bilangan + berpelan), Log 7 hari (bilangan + AU), ACWR pasukan (purata + status), PDPA (direkod/jumlah) —
+   dan `.fasa-legenda` yang menerangkan makna warna fasa.
+2. **Gerak & interaksi**: `.kandungan > *` animasi masuk berperingkat; `hidupkanAngka()` menganimasikan
+   `.skor-nilai`/`.stat-nilai` (setInterval 460ms, dilangkau jika `prefers-reduced-motion`), hanya sekali
+   setiap pertukaran tab (`state.tabDipapar`); `.atas.scrolled` menambah bayang apabila skrol.
+3. **Tipografi paparan**: `--fon-paparan` (Arial Narrow/Roboto Condensed + fallback sistem), tajuk kepala
+   `clamp(1.28rem, 2.6vw, 1.62rem)` berat 800, label huruf besar berjarak.
+4. **Aksen jenama** `--aksen` (trek merah; gelap lebih cerah) untuk butang utama, tile jenama, fokus dan
+   lencana jenama; aksen fasa (`--fasa-*`) kekal khusus untuk data fasa.
+5. **App atlet**: hero profil (`.hero-atlet`, `.hero-stat-item`) memaparkan ACWR berwarna ikut zon,
+   beban 7 hari, sesi minggu ini dan pematuhan dengan meter; `.zon-foto` menggantikan avatar berulang
+   dalam kad gambar profil; input menggunakan latar permukaan (bukan kelabu).
+6. **Master-detail**: atlet pertama dipilih automatik selepas data dimuatkan jika belum ada pilihan.

@@ -10,7 +10,7 @@
   "use strict";
 
   /* ---------- Pemalar ---------- */
-  const VERSI_APP = "1.6.1";
+  const VERSI_APP = "1.7.0";
   const DB_NAMA = "latihan-serius";
   const DB_VERSI = 1;
   const STOR_KV = "kv";
@@ -608,6 +608,7 @@
     sibuk: false,
     tab: "atlet",
     tema: "",
+    tabDipapar: "",
     atlet: [],
     pelan: [],
     pelanAcara: [],
@@ -2017,6 +2018,29 @@
     }
   }
 
+  function hidupkanAngka() {
+    if (typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const els = document.querySelectorAll("#kandungan .skor-nilai, #kandungan .stat-nilai");
+    for (let i = 0; i < els.length; i++) {
+      const el = els[i];
+      const asal = String(el.textContent || "");
+      const padan = /^(\d+)(\D.*)?$/.exec(asal);
+      if (!padan) continue;
+      const akhir = Number(padan[1]);
+      const ekor = padan[2] || "";
+      if (!isFinite(akhir) || akhir <= 0) continue;
+      const tempoh = 460;
+      const mulaMasa = Date.now();
+      el.textContent = "0" + ekor;
+      const pemasa = setInterval(function () {
+        const p = Math.min(1, (Date.now() - mulaMasa) / tempoh);
+        const eased = 1 - Math.pow(1 - p, 3);
+        el.textContent = Math.round(akhir * eased) + ekor;
+        if (p >= 1) clearInterval(pemasa);
+      }, 16);
+    }
+  }
+
   function renderTab() {
     const k = $id("kandungan");
     if (!k) return;
@@ -2031,6 +2055,10 @@
     else if (state.tab === "beban") html = htmlTabBeban();
     else if (state.tab === "data") html = htmlTabData();
     k.innerHTML = html;
+    if (state.tabDipapar !== state.tab) {
+      state.tabDipapar = state.tab;
+      hidupkanAngka();
+    }
     kemasKiniNav();
   }
 
@@ -2147,8 +2175,54 @@
     }).join("");
   }
 
+  function htmlPapanSkor() {
+    const E = enjin();
+    const today = hariIniISO();
+    const jumlahAtlet = state.atlet.length;
+    const setPelan = {};
+    (state.pelan || []).concat(state.pelanAcara || []).forEach(function (p) {
+      if (p && p.athleteId) setPelan[String(p.athleteId)] = true;
+    });
+    const berpelan = Object.keys(setPelan).length;
+    const log7 = (state.beban || []).filter(function (e) {
+      return e && e.date && e.date >= tambahHari(today, -6) && e.date <= today;
+    });
+    const beban7 = log7.reduce(function (sum, e) {
+      return sum + (Number(e.durationMin) || 0) * (Number(e.rpe) || 0);
+    }, 0);
+    let acwr = null;
+    if (E && typeof E.computeTeamLoad === "function") {
+      const tim = E.computeTeamLoad(state.beban, state.atlet, today).filter(function (x) {
+        return x.acwr !== null && x.acwr !== undefined;
+      });
+      if (tim.length) acwr = angkaBulat(tim.reduce(function (sum, x) { return sum + x.acwr; }, 0) / tim.length, 2);
+    }
+    const status = acwr === null ? "Tiada data"
+      : acwr < 0.8 ? "Kurang beban" : acwr <= 1.3 ? "Optimum" : acwr <= 1.5 ? "Waspada" : "Risiko tinggi";
+    const pdpa = state.atlet.filter(function (a) { return a && a.persetujuanPDPA; }).length;
+    function jubin(label, nilai, nota, tab, fasa) {
+      return '<button type="button" class="skor" data-action="tab" data-tab="' + esc(tab) + '"' +
+        (fasa ? ' style="--fasa:var(--fasa-' + fasa + ')"' : "") + ">" +
+        '<span class="skor-label">' + esc(label) + "</span>" +
+        '<span class="skor-nilai">' + esc(nilai) + "</span>" +
+        '<span class="skor-nota">' + esc(nota) + "</span></button>";
+    }
+    return '<section class="papan-skor" aria-label="Ringkasan pasukan (klik untuk buka tab)">' +
+      jubin("Atlet", String(jumlahAtlet), berpelan + " berpelan", "atlet", "asas") +
+      jubin("Log 7 hari", String(log7.length), angkaBulat(beban7, 0) + " AU", "beban", "khusus") +
+      jubin("ACWR pasukan", acwr === null ? "—" : String(acwr), status, "analisis", acwr !== null && acwr > 1.5 ? "puncak" : "taper") +
+      jubin("PDPA", pdpa + "/" + jumlahAtlet, "persetujuan direkod", "atlet", "") +
+      "</section>" +
+      '<div class="fasa-legenda" aria-label="Aksen warna mengikut fasa latihan">' +
+      '<span><i style="background:var(--fasa-asas)"></i>Asas</span>' +
+      '<span><i style="background:var(--fasa-khusus)"></i>Khusus</span>' +
+      '<span><i style="background:var(--fasa-puncak)"></i>Puncak</span>' +
+      '<span><i style="background:var(--fasa-taper)"></i>Taper</span>' +
+      '<span class="nota-kecil">warna = fasa latihan</span></div>';
+  }
+
   function htmlTabAtlet() {
-    return '<div class="grid-atlet">' +
+    return htmlPapanSkor() + '<div class="grid-atlet">' +
       '<section class="panel" aria-labelledby="tajuk-senarai-atlet">' +
       '<div class="panel-kepala"><h2 id="tajuk-senarai-atlet">Senarai atlet</h2>' +
       '<button type="button" class="btn btn-primary" data-action="tambah-atlet">+ Tambah atlet</button></div>' +
@@ -4902,11 +4976,19 @@
     if (tip) tip.hidden = true;
   }
 
+  function padaSkrol() {
+    const atas = document.querySelector(".atas");
+    if (!atas) return;
+    if ((window.scrollY || 0) > 4) atas.classList.add("scrolled");
+    else atas.classList.remove("scrolled");
+  }
+
   function pasangPendengar(akar) {
     akar.addEventListener("click", padaKlik);
     akar.addEventListener("input", padaInput);
     akar.addEventListener("change", padaChange);
     akar.addEventListener("submit", padaSubmit);
+    window.addEventListener("scroll", padaSkrol, { passive: true });
     akar.addEventListener("mousemove", padaGerakTip);
     akar.addEventListener("mouseleave", sembunyiTip);
     document.addEventListener("keydown", padaKunci);
@@ -4985,6 +5067,9 @@
     muatData().then(function () {
       state.sedia = true;
       state.memulakan = false;
+      if (!state.atletUI.id && !state.atletUI.baru && state.atlet.length) {
+        pilihAtlet(state.atlet[0].id);
+      }
       renderTab();
     }).catch(function (e) {
       state.dbOk = false;

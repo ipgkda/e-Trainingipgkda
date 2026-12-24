@@ -74,7 +74,15 @@ diuruskan untuk tujuan latihan sukan sahaja.
 
 - Dua tema: **terang** dan **gelap** (ikut sistem; butang tukar dalam kepala, pilihan disimpan dalam `localStorage`).
 - Aksen mengikut fasa latihan: **Asas** hijau · **Khusus** amber · **Puncak** merah · **Taper** biru.
+- Aksen jenama `--aksen` (trek merah) untuk butang utama dan tanda jenama.
 - Kedua-dua app menggunakan sistem token yang sama; tiada CDN/fon luar.
+
+## UX moden (v1.7.0)
+
+- Papan skor pasukan (jubin boleh klik) di tab Atlet + legenda fasa.
+- Kiraan angka beranimasi, kad masuk berperingkat, kepala melekit dengan bayang skrol.
+- App atlet: hero profil (ACWR berwarna zon, beban 7 hari, sesi minggu ini, meter pematuhan).
+- Panduan reka bentuk: [ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill).
 
 ## AI (DeepSeek/TokenRouter)
 
