@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="description" content="e-Training IPGKDA — app atlet IPGK Darulaman. Atlet isi biodata, antropometri dan log sesi latihan; data dihantar ke Google Sheet jurulatih." />
+<title>e-Training IPGKDA — Atlet</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --sel: #ffffff; --sel2: #f0f2f5; --sempadan: #d9dde3;
+    --teks: #14181f; --redup: #5b6572; --utama: #1d4ed8; --utama-teks: #ffffff;
+    --berjaya: #15803d; --amaran: #b45309; --bahaya: #b91c1c; --bulat: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1319; --sel: #171c24; --sel2: #1f2631; --sempadan: #2c3440;
+      --teks: #e8ecf1; --redup: #98a3b2; --utama: #3b82f6; --utama-teks: #ffffff;
+      --berjaya: #34d399; --amaran: #fbbf24; --bahaya: #f87171; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--teks); font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-size: 15px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+  header.kepala { position: sticky; top: 0; z-index: 10; background: var(--sel); border-bottom: 1px solid var(--sempadan); }
+  .kepala-isi { max-width: 760px; margin: 0 auto; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .jenama { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+  .lencana-jenama { width: 28px; height: 28px; border-radius: 50%; background: var(--utama); color: var(--utama-teks); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+  .kepala-nota { font-size: 11px; color: var(--redup); }
+  main { max-width: 760px; margin: 0 auto; padding: 14px 14px 40px; }
+  h1 { font-size: 19px; margin: 4px 0 2px; }
+  h2 { font-size: 15px; margin: 0 0 8px; }
+  h3 { font-size: 14px; margin: 14px 0 6px; }
+  p { margin: 6px 0; }
+  .panel { background: var(--sel); border: 1px solid var(--sempadan); border-radius: var(--bulat); padding: 14px; margin-bottom: 12px; }
+  .redup { color: var(--redup); font-size: 13px; }
+  .kecil { font-size: 12px; color: var(--redup); }
+  label { display: block; font-size: 12.5px; color: var(--redup); margin-bottom: 4px; }
+  input[type=text], input[type=email], input[type=tel], input[type=date], input[type=number], select, textarea {
+    width: 100%; padding: 10px 11px; font-size: 15px; color: var(--teks); background: var(--bg);
+    border: 1px solid var(--sempadan); border-radius: 10px; font-family: inherit;
+  }
+  textarea { min-height: 64px; resize: vertical; }
+  input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--utama); outline-offset: 1px; }
+  .btn { -webkit-appearance: none; appearance: none; border: 1px solid var(--sempadan); background: var(--sel); color: var(--teks); padding: 10px 14px; font-size: 14px; font-weight: 600; border-radius: 999px; cursor: pointer; font-family: inherit; }
+  .btn-utama { background: var(--utama); border-color: var(--utama); color: var(--utama-teks); }
+  .btn-kecil { padding: 6px 11px; font-size: 12.5px; }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .baris { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .medan { margin-bottom: 10px; }
+  .grid2 { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 520px) { .grid2 { grid-template-columns: 1fr; } }
+  .lencana { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--sempadan); color: var(--redup); }
+  .lencana-utama { color: var(--utama); border-color: var(--utama); }
+  .lencana-berjaya { color: var(--berjaya); border-color: var(--berjaya); }
+  .lencana-amaran { color: var(--amaran); border-color: var(--amaran); }
+  .amaran { background: var(--sel); border: 1px solid var(--amaran); color: var(--teks); border-radius: 10px; padding: 9px 12px; font-size: 13px; margin-bottom: 10px; display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .ralat { color: var(--bahaya); font-size: 13px; margin-top: 4px; }
+  .avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: var(--sel2); display: grid; place-items: center; font-weight: 700; color: var(--redup); flex: 0 0 auto; }
+  .avatar-besar { width: 76px; height: 76px; font-size: 22px; }
+  .senarai-atlet { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+  .kad-atlet { width: 100%; text-align: left; display: flex; gap: 12px; align-items: center; background: var(--sel); border: 1px solid var(--sempadan); border-radius: var(--bulat); padding: 10px 12px; cursor: pointer; color: inherit; font-family: inherit; font-size: 15px; }
+  .kad-atlet:hover { border-color: var(--utama); }
+  .kad-atlet .nama { font-weight: 700; }
+  .sub-tab { display: flex; gap: 6px; margin: 10px 0 12px; }
+  .sub-btn { flex: 1; padding: 9px 6px; text-align: center; border-radius: 999px; border: 1px solid var(--sempadan); background: var(--sel); font-weight: 600; font-size: 13.5px; cursor: pointer; color: var(--teks); font-family: inherit; }
+  .sub-btn[aria-selected="true"] { background: var(--utama); border-color: var(--utama); color: var(--utama-teks); }
+  .minggu { border: 1px solid var(--sempadan); border-radius: 12px; margin-bottom: 8px; background: var(--sel); overflow: hidden; }
+  .minggu-kepala { width: 100%; display: flex; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 0; background: transparent; color: inherit; font-family: inherit; font-size: 14px; cursor: pointer; text-align: left; align-items: center; }
+  .minggu-isi { padding: 0 12px 10px; border-top: 1px dashed var(--sempadan); }
+  .sesi { padding: 8px 0; border-bottom: 1px solid var(--sempadan); }
+  .sesi:last-child { border-bottom: 0; }
+  .sesi-tajuk { font-weight: 600; }
+  .jadual-log { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .jadual-log th, .jadual-log td { text-align: left; padding: 6px 6px; border-bottom: 1px solid var(--sempadan); }
+  .jadual-log th { color: var(--redup); font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: .02em; }
+  .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: #111827; color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 13.5px; max-width: 92vw; z-index: 99; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+  .toast[hidden] { display: none; }
+  .pdpa-kotak { display: flex; gap: 9px; align-items: flex-start; border: 1px solid var(--sempadan); border-radius: 10px; padding: 10px; margin-top: 6px; }
+  .pdpa-kotak input { width: 18px; height: 18px; margin-top: 2px; }
+  .klik-turun { font-size: 12px; color: var(--redup); }
+  @media (prefers-reduced-motion: reduce) { * { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+</style>
+</head>
+<body>
+<header class="kepala">
+  <div class="kepala-isi">
+    <div class="jenama"><span class="lencana-jenama">eT</span><span>e-Training IPGKDA <span class="kepala-nota">· IPGK Darulaman</span></span></div>
+    <span class="kecil">v1.3.0</span>
+  </div>
+</header>
+<main id="app" aria-live="polite"></main>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var API_LALAI = "https://script.google.com/macros/s/AKfycbyLk0Vgzob3TYSff0k5hhm5bqpej7Bbd8rnb1EV5LHqpczUAD95XEa48dAIv4MhlTRAnQ/exec";
+  var LS_API = "ls_api_url", LS_KOD = "ls_kod", LS_CACHE = "ls_cache", LS_ANTRIAN = "ls_antrian";
+
+  var MEDAN_ANTRO = [
+    ["tinggiBerdiriCm", "Tinggi berdiri", "cm"],
+    ["beratKg", "Berat badan", "kg"],
+    ["rentangTanganCm", "Rentang tangan", "cm"],
+    ["lemakBadanPct", "Lemak badan", "%"],
+    ["tinggiDudukCm", "Tinggi duduk", "cm"],
+    ["inseamCm", "Panjang inseam", "cm"],
+    ["tibiaCm", "Panjang tibia", "cm"],
+    ["femurCm", "Panjang femur", "cm"],
+    ["lilitanPinggangCm", "Lilitan pinggang", "cm"],
+    ["lilitanPahaCm", "Lilitan paha", "cm"],
+    ["lilitanLenganCm", "Lilitan lengan", "cm"],
+    ["saizTanganCm", "Saiz tangan", "cm"],
+    ["saizKakiCm", "Saiz kaki", "cm"],
+    ["jisimOtotKg", "Jisim otot", "kg"],
+    ["phvTahun", "Umur puncak ketinggian (PHV)", "tahun"]
+  ];
+
+  var state = {
+    skrin: "sambung", sub: "profil",
+    apiUrl: API_LALAI, kod: "", atlet: [], carian: "",
+    atletId: null, data: null, dariCache: false, form: null,
+    fotoPratonton: "", foto: {}, fotoCuba: {}, buka: {}, sibuk: false, muatMesej: ""
+  };
+
+  /* ---------- utiliti ---------- */
+  function el(id) { return document.getElementById(id); }
+  function esc(v) {
+    return String(v === null || v === undefined ? "" : v)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+  function angka(v) {
+    if (v === "" || v === null || v === undefined) return null;
+    var n = Number(v);
+    return isFinite(n) ? n : null;
+  }
+  function hariIniISO() {
+    var d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  var BULAN = ["Jan", "Feb", "Mac", "Apr", "Mei", "Jun", "Jul", "Ogo", "Sep", "Okt", "Nov", "Dis"];
+  function tarikhTempatan(iso) {
+    var s = String(iso === null || iso === undefined ? "" : iso);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+      var d = new Date(s);
+      if (!isNaN(d.getTime())) {
+        try { return d.toLocaleDateString("en-CA", { timeZone: "Asia/Kuala_Lumpur" }); } catch (e) { /* jatuh ke bawah */ }
+        return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      }
+    }
+    return s.slice(0, 10);
+  }
+  function formatTarikh(iso) {
+    if (!iso) return "—";
+    var p = tarikhTempatan(iso).split("-");
+    if (p.length < 3) return String(iso);
+    return Number(p[2]) + " " + (BULAN[Number(p[1]) - 1] || "") + " " + p[0];
+  }
+  function inisial(nama) {
+    var s = String(nama || "").trim();
+    if (!s) return "?";
+    var b = s.split(/\s+/);
+    return (b[0].charAt(0) + (b[1] ? b[1].charAt(0) : "")).toUpperCase();
+  }
+  function toast(mesej) {
+    var t = el("toast");
+    t.textContent = mesej;
+    t.hidden = false;
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { t.hidden = true; }, 3600);
+  }
+  function labelJenis(j) { return String(j || ""); }
+  var JENIS = ["Pecut", "Gym", "Lari", "Lompat", "Lontar", "Pemulihan", "Lain-lain"];
+
+  /* ---------- storan tempatan ---------- */
+  function bacaLS(k, lalai) { try { var v = localStorage.getItem(k); return v === null ? lalai : v; } catch (e) { return lalai; } }
+  function tulisLS(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function bacaAntrian() {
+    try { var a = JSON.parse(bacaLS(LS_ANTRIAN, "[]")); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+  }
+  function simpanAntrian(a) { tulisLS(LS_ANTRIAN, JSON.stringify(a || [])); }
+  function tambahAntrian(jenis, muatan) {
+    var a = bacaAntrian();
+    a.push({ id: "q" + Date.now() + "-" + Math.random().toString(36).slice(2, 6), jenis: jenis, muatan: muatan, capMasa: new Date().toISOString(), cubaan: 0 });
+    simpanAntrian(a);
+    return a.length;
+  }
+  function bacaCache() { try { return JSON.parse(bacaLS(LS_CACHE, "null")); } catch (e) { return null; } }
+
+  /* ---------- panggilan API ---------- */
+  function api(aksi, muatan) {
+    var url = String(state.apiUrl || API_LALAI).trim();
+    if (!url) { var e0 = new Error("URL API belum ditetapkan."); e0.rangkaian = false; return Promise.reject(e0); }
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 20000);
+    var badan = Object.assign({ action: aksi, kod: state.kod }, muatan || {});
+    return fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(badan),
+      redirect: "follow",
+      signal: ctrl.signal
+    }).then(function (res) {
+      if (!res.ok) { var e1 = new Error("Pelayan membalas " + res.status + "."); e1.rangkaian = true; throw e1; }
+      return res.text();
+    }).then(function (teks) {
+      var obj;
+      try { obj = JSON.parse(teks); } catch (e) { var e2 = new Error("Balasan pelayan bukan JSON."); e2.rangkaian = true; throw e2; }
+      if (!obj || obj.ok !== true) { var e3 = new Error((obj && obj.error) || "Permintaan gagal."); e3.rangkaian = false; throw e3; }
+      return obj;
+    }).catch(function (err) {
+      if (err && typeof err.rangkaian === "boolean") throw err;
+      var e4 = new Error(err && err.name === "AbortError" ? "Permintaan tamat masa (20 saat)." : "Ralat rangkaian.");
+      e4.rangkaian = true;
+      throw e4;
+    }).finally(function () { clearTimeout(timer); });
+  }
+
+  /* ---------- 1. sambung ---------- */
+  function sambung(url, kod) {
+    state.apiUrl = String(url || "").trim() || API_LALAI;
+    state.kod = String(kod || "").trim();
+    if (!state.kod) { toast("Sila masukkan kod jemputan."); return Promise.resolve(false); }
+    state.sibuk = true; state.muatMesej = ""; render();
+    return api("bootstrap", { kod: state.kod }).then(function (r) {
+      state.atlet = Array.isArray(r.atlet) ? r.atlet : [];
+      tulisLS(LS_API, state.apiUrl);
+      tulisLS(LS_KOD, state.kod);
+      state.skrin = "senarai";
+      state.sibuk = false;
+      render();
+      return true;
+    }).catch(function (err) {
+      state.sibuk = false;
+      render();
+      toast(err.rangkaian ? "Tidak dapat menghubungi pelayan. Semak internet/URL." : err.message);
+      return false;
+    });
+  }
+
+  /* ---------- 2. pilih atlet ---------- */
+  function binaForm(atlet) {
+    var a = atlet || {};
+    var f = {
+      nama: a.nama || "", bib: a.bib || "", jantina: a.jantina || "",
+      tarikhLahir: a.tarikhLahir ? tarikhTempatan(a.tarikhLahir) : "", acara: a.acara || "",
+      pb: a.pb || "", bio: a.bio || "", institusi: a.institusi || "",
+      emel: a.emel || "", noTelefon: a.noTelefon || "",
+      antro: {}, pdpa: a.persetujuanPDPA === true || a.persetujuanPDPA === "TRUE" || a.persetujuanPDPA === true
+    };
+    MEDAN_ANTRO.forEach(function (m) {
+      var v = a[m[0]];
+      f.antro[m[0]] = (v === "" || v === null || v === undefined) ? "" : String(v);
+    });
+    return f;
+  }
+
+  function pilihAtlet(id) {
+    state.atletId = id; state.sibuk = true; state.sub = "profil"; state.buka = {}; state.dariCache = false; state.fotoPratonton = "";
+    render();
+    return api("getAtlet", { idAtlet: id }).then(function (r) {
+      state.data = r;
+      state.form = binaForm(r.atlet || {});
+      state.dariCache = false;
+      tulisLS(LS_CACHE, JSON.stringify({ idAtlet: id, data: r, capMasa: new Date().toISOString() }));
+      state.skrin = "atlet";
+      state.sibuk = false;
+      render();
+      return true;
+    }).catch(function (err) {
+      var c = bacaCache();
+      if (c && c.idAtlet === id && c.data) {
+        state.data = c.data;
+        state.form = binaForm(c.data.atlet || {});
+        state.dariCache = true;
+        state.skrin = "atlet";
+        state.sibuk = false;
+        render();
+        toast("Memaparkan data tersimpan (luar talian)");
+        return true;
+      }
+      state.sibuk = false;
+      render();
+      toast(err.rangkaian ? "Tidak dapat menghubungi pelayan." : err.message);
+      return false;
+    });
+  }
+
+  function muatSemulaAtlet() {
+    if (!state.atletId) return Promise.resolve(false);
+    return api("getAtlet", { idAtlet: state.atletId }).then(function (r) {
+      state.data = r;
+      if (!state.form) state.form = binaForm(r.atlet || {});
+      state.dariCache = false;
+      tulisLS(LS_CACHE, JSON.stringify({ idAtlet: state.atletId, data: r, capMasa: new Date().toISOString() }));
+      render();
+      return true;
+    }).catch(function () { return false; });
+  }
+
+  /* ---------- 3. simpan profil ---------- */
+  function simpanProfil() {
+    var f = state.form;
+    if (!f) return Promise.resolve(false);
+    if (!String(f.nama || "").trim() || !String(f.bib || "").trim()) { toast("Nama dan bib diperlukan."); return Promise.resolve(false); }
+    if (f.jantina !== "Lelaki" && f.jantina !== "Perempuan") { toast("Sila pilih jantina."); return Promise.resolve(false); }
+    if (!f.pdpa) { toast("Sila tandakan persetujuan PDPA sebelum simpan."); return Promise.resolve(false); }
+    var muatan = {
+      idAtlet: state.atletId, nama: String(f.nama).trim(), bib: String(f.bib).trim(), jantina: f.jantina,
+      tarikhLahir: f.tarikhLahir || "", acara: f.acara || "", pb: f.pb || "", bio: f.bio || "",
+      institusi: f.institusi || "", emel: f.emel || "", noTelefon: f.noTelefon || "", persetujuanPDPA: true
+    };
+    MEDAN_ANTRO.forEach(function (m) {
+      if (f.antro[m[0]] !== "" && f.antro[m[0]] !== undefined && f.antro[m[0]] !== null) muatan[m[0]] = Number(f.antro[m[0]]);
+    });
+    var metrik = kiraMetrik(f);
+    if (metrik.phv !== null && (muatan.phvTahun === undefined || muatan.phvTahun === "")) muatan.phvTahun = Math.round(metrik.phv * 10) / 10;
+    return api("simpanProfil", muatan).then(function () {
+      toast("Biodata disimpan ke Sheet.");
+      return muatSemulaAtlet().then(function () { return true; });
+    }).catch(function (err) {
+      if (err.rangkaian) {
+        tambahAntrian("profil", muatan);
+        toast("Luar talian — biodata dimasukkan ke antrian. Tekan \"Hantar sekarang\" bila ada internet.");
+        render();
+        return false;
+      }
+      toast(err.message);
+      return false;
+    });
+  }
+
+  /* ---------- 3b. daftar atlet baharu ---------- */
+  function daftarAtlet() {
+    var nama = String((el("d-nama") || {}).value || "").trim();
+    var bib = String((el("d-bib") || {}).value || "").trim();
+    var jantina = (el("d-jantina") || {}).value || "";
+    var acara = String((el("d-acara") || {}).value || "").trim();
+    var pdpa = !!((el("d-pdpa") || {}).checked);
+    if (!nama || !bib) { toast("Nama dan bib diperlukan."); return Promise.resolve(false); }
+    if (jantina !== "Lelaki" && jantina !== "Perempuan") { toast("Sila pilih jantina."); return Promise.resolve(false); }
+    if (!pdpa) { toast("Sila tandakan persetujuan PDPA."); return Promise.resolve(false); }
+    return api("simpanProfil", { nama: nama, bib: bib, jantina: jantina, acara: acara, persetujuanPDPA: true })
+      .then(function (r) {
+        var id = r && r.atlet ? r.atlet.idAtlet : null;
+        if (!id) { toast("Pendaftaran gagal: tiada idAtlet."); return false; }
+        toast("Pendaftaran berjaya. Lengkapkan biodata & antropometri.");
+        return pilihAtlet(id).then(function () {
+          api("bootstrap", { kod: state.kod }).then(function (b) { state.atlet = Array.isArray(b.atlet) ? b.atlet : state.atlet; }).catch(function () {});
+          return true;
+        });
+      }).catch(function (err) {
+        toast(err.rangkaian ? "Luar talian — pendaftaran perlu internet." : err.message);
+        return false;
+      });
+  }
+
+  /* ---------- 4. gambar profil ---------- */
+  function kecilkanGambar(file, maksSisi, kualiti) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error("fail")); };
+      reader.onload = function () {
+        var img = new Image();
+        img.onerror = function () { reject(new Error("imej")); };
+        img.onload = function () {
+          var skala = Math.min(1, maksSisi / Math.max(img.width, img.height));
+          var w = Math.max(1, Math.round(img.width * skala));
+          var h = Math.max(1, Math.round(img.height * skala));
+          var c = document.createElement("canvas");
+          c.width = w; c.height = h;
+          var ctx = c.getContext("2d");
+          ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          try { resolve(c.toDataURL("image/jpeg", kualiti)); } catch (e) { reject(e); }
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function prosesFoto(file) {
+    if (!file) return Promise.resolve(false);
+    if (file.size > 10 * 1024 * 1024) { toast("Gambar melebihi 10 MB. Pilih gambar lebih kecil."); return Promise.resolve(false); }
+    return kecilkanGambar(file, 512, 0.82).then(function (dataUrl) {
+      state.fotoPratonton = dataUrl;
+      render();
+      return api("muatNaikFoto", { idAtlet: state.atletId, dataUrl: dataUrl }).then(function (r) {
+        if (state.data && state.data.atlet) state.data.atlet.gambarUrl = r.gambarUrl || state.data.atlet.gambarUrl;
+        state.foto[state.atletId] = dataUrl;
+        state.fotoPratonton = "";
+        toast("Gambar profil disimpan.");
+        return muatSemulaAtlet().then(function () { return true; });
+      }).catch(function (err) {
+        if (err.rangkaian) {
+          if (dataUrl.length > 1.5 * 1024 * 1024) {
+            state.fotoPratonton = ""; render();
+            toast("Gambar terlalu besar untuk dihantar luar talian. Cuba lagi bila ada internet.");
+            return false;
+          }
+          tambahAntrian("foto", { idAtlet: state.atletId, dataUrl: dataUrl });
+          toast("Luar talian — gambar dimasukkan ke antrian.");
+          render();
+          return false;
+        }
+        state.fotoPratonton = ""; render();
+        toast(err.message);
+        return false;
+      });
+    }).catch(function () { toast("Gambar tidak dapat diproses."); return false; });
+  }
+
+  /* ---------- 5. log sesi ---------- */
+  function hantarLog(m) {
+    var muatan = {
+      idAtlet: state.atletId, tarikh: String((m && m.tarikh) || "").slice(0, 10),
+      jenis: String((m && m.jenis) || ""), tempohMinit: Number(m && m.tempohMinit),
+      rpe: Number(m && m.rpe), catatan: String((m && m.catatan) || "").slice(0, 300)
+    };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(muatan.tarikh)) return Promise.resolve({ ok: false, mesej: "Tarikh tidak sah." });
+    if (!muatan.jenis) return Promise.resolve({ ok: false, mesej: "Jenis latihan diperlukan." });
+    if (!(muatan.tempohMinit >= 1 && muatan.tempohMinit <= 360)) return Promise.resolve({ ok: false, mesej: "Tempoh mesti 1–360 minit." });
+    if (!(muatan.rpe >= 1 && muatan.rpe <= 10)) return Promise.resolve({ ok: false, mesej: "RPE mesti 1–10." });
+    return api("simpanLog", muatan).then(function (r) {
+      if (state.data) {
+        if (!Array.isArray(state.data.log)) state.data.log = [];
+        state.data.log.unshift({
+          idLog: r.idLog, tarikh: muatan.tarikh, jenis: muatan.jenis, tempohMinit: muatan.tempohMinit,
+          rpe: muatan.rpe, bebanAU: r.bebanAU, catatan: muatan.catatan, nama: state.data.atlet ? state.data.atlet.nama : ""
+        });
+        tulisLS(LS_CACHE, JSON.stringify({ idAtlet: state.atletId, data: state.data, capMasa: new Date().toISOString() }));
+      }
+      return { ok: true, bebanAU: r.bebanAU, mesej: "Log disimpan (" + r.bebanAU + " AU)." };
+    }).catch(function (err) {
+      if (err.rangkaian) {
+        tambahAntrian("log", muatan);
+        render();
+        return { ok: false, antrian: true, mesej: "Disimpan dalam antrian (luar talian)." };
+      }
+      return { ok: false, mesej: err.message };
+    });
+  }
+
+  /* ---------- 6. antrian ---------- */
+  function hantarAntrian() {
+    var a = bacaAntrian();
+    if (!a.length) return Promise.resolve({ dihantar: 0, baki: 0 });
+    var dihantar = 0, baki = [];
+    var rantaian = Promise.resolve();
+    a.forEach(function (item) {
+      rantaian = rantaian.then(function () {
+        var p;
+        if (item.jenis === "log") p = api("simpanLog", item.muatan);
+        else if (item.jenis === "profil") p = api("simpanProfil", item.muatan);
+        else if (item.jenis === "foto") p = api("muatNaikFoto", item.muatan);
+        else p = Promise.reject(new Error("Jenis antrian tidak dikenali."));
+        return p.then(function () { dihantar++; }).catch(function () { item.cubaan = (item.cubaan || 0) + 1; baki.push(item); });
+      });
+    });
+    return rantaian.then(function () {
+      simpanAntrian(baki);
+      render();
+      return { dihantar: dihantar, baki: baki.length };
+    });
+  }
+
+  function cubaAntrianOtomatik() {
+    if (!bacaAntrian().length) return;
+    hantarAntrian().then(function (r) {
+      if (r.dihantar > 0) toast(r.dihantar + " tindakan dihantar dari antrian.");
+    });
+  }
+
+  /* ---------- pengiraan ---------- */
+  function kiraMetrik(f) {
+    var tinggi = angka(f.antro.tinggiBerdiriCm), berat = angka(f.antro.beratKg);
+    var duduk = angka(f.antro.tinggiDudukCm), rentang = angka(f.antro.rentangTanganCm);
+    var out = { bmi: null, kategori: "", phv: null, notaPhv: "" };
+    if (tinggi > 0 && berat > 0) {
+      out.bmi = berat / Math.pow(tinggi / 100, 2);
+      out.kategori = out.bmi < 18.5 ? "Kurang" : out.bmi < 25 ? "Normal" : out.bmi < 30 ? "Lebih" : "Obes";
+    }
+    if (f.tarikhLahir && (f.jantina === "Lelaki" || f.jantina === "Perempuan") && tinggi > 0 && duduk > 0 && berat > 0) {
+      var lahir = new Date(f.tarikhLahir + "T00:00:00Z");
+      var umur = (Date.now() - lahir.getTime()) / (365.25 * 86400000);
+      if (umur > 5 && umur < 40) {
+        var LL = tinggi - duduk;
+        var MO;
+        if (f.jantina === "Lelaki") {
+          MO = -9.236 + 0.0002708 * (LL * duduk) - 0.001663 * (umur * LL) + 0.007216 * (umur * duduk) + 0.02292 * (berat / tinggi * 100);
+        } else {
+          MO = -9.376 + 0.0001882 * (LL * duduk) - 0.0022 * (umur * LL) + 0.0058413 * (umur * duduk) + 0.002658 * (umur * berat) + 0.07693 * (berat / tinggi * 100);
+        }
+        out.phv = umur - MO;
+      }
+    }
+    if (out.phv === null) {
+      if (!f.tarikhLahir) out.notaPhv = "Perlu tarikh lahir";
+      else if (!(f.jantina === "Lelaki" || f.jantina === "Perempuan")) out.notaPhv = "Perlu jantina";
+      else out.notaPhv = "Perlu tinggi, tinggi duduk & berat";
+    }
+    return out;
+  }
+
+  /* ---------- paparan ---------- */
+  function sepanduk() {
+    var n = bacaAntrian().length;
+    var h = "";
+    if (state.dariCache) h += '<div class="amaran" role="status">Memaparkan data tersimpan (luar talian). Tekan "Muat semula" bila ada internet.</div>';
+    if (n > 0) h += '<div class="amaran" role="status"><span>Luar talian — ' + n + ' tindakan menunggu.</span><button type="button" class="btn btn-kecil" data-action="hantar-antrian">Hantar sekarang</button></div>';
+    return h;
+  }
+
+  function skrinSambung() {
+    var c = bacaCache();
+    var adaCache = !!(c && c.data && c.data.atlet);
+    return '<section class="panel">' +
+      '<h1>Sambung ke pangkalan data jurulatih</h1>' +
+      '<p class="redup">Masukkan <strong>kod jemputan</strong> yang diberi jurulatih. App ini membaca dan menghantar data melalui Google Sheet pasukan.</p>' +
+      '<form id="borang-sambung" novalidate>' +
+      '<div class="medan"><label for="api-url">URL API (lalai sudah diisi)</label><input id="api-url" type="text" autocomplete="off" value="' + esc(state.apiUrl) + '"></div>' +
+      '<div class="medan"><label for="kod-jemputan">Kod jemputan</label><input id="kod-jemputan" type="text" autocomplete="off" autocapitalize="characters" placeholder="cth. LS-XXXXXX" value="' + esc(state.kod) + '"></div>' +
+      (state.muatMesej ? '<p class="ralat" role="alert">' + esc(state.muatMesej) + '</p>' : "") +
+      '<div class="baris"><button type="submit" class="btn btn-utama"' + (state.sibuk ? " disabled" : "") + '>' + (state.sibuk ? "Menyambung…" : "Sambung") + '</button>' +
+      (adaCache ? '<button type="button" class="btn" data-action="lihat-cache">Lihat data tersimpan</button>' : "") +
+      '</div></form>' +
+      '<p class="kecil" style="margin-top:10px">Data peribadi & kesihatan atlet disimpan untuk tujuan latihan sukan sahaja (Akta Perlindungan Data Peribadi 2010).</p>' +
+      '</section>';
+  }
+
+  function skrinSenarai() {
+    var q = String(state.carian || "").trim().toLowerCase();
+    var senarai = state.atlet.filter(function (a) {
+      if (!q) return true;
+      return String(a.nama || "").toLowerCase().indexOf(q) !== -1 || String(a.bib || "").toLowerCase().indexOf(q) !== -1;
+    });
+    var kad = senarai.map(function (a) {
+      var fu = state.foto[a.idAtlet] || "";
+      var av = fu
+        ? '<img class="avatar" src="' + esc(fu) + '" alt="" loading="lazy">'
+        : '<span class="avatar" aria-hidden="true">' + esc(inisial(a.nama)) + '</span>';
+      return '<li><button type="button" class="kad-atlet" data-action="pilih-atlet" data-id="' + esc(a.idAtlet) + '">' + av +
+        '<span><span class="nama">' + esc(a.nama) + '</span><br><span class="kecil">Bib ' + esc(a.bib || "—") + ' · ' + esc(a.acara || "—") + '</span></span></button></li>';
+    }).join("");
+    return '<section class="panel">' +
+      '<div class="baris" style="justify-content:space-between"><h1 style="margin:0">Pilih nama anda</h1>' +
+      '<button type="button" class="btn btn-kecil" data-action="tukar-kod">Tukar kod</button></div>' +
+      '<p class="redup">' + esc(state.atlet.length) + ' atlet dalam pasukan.</p>' +
+      '<div class="medan"><label for="carian">Cari nama atau bib</label><input id="carian" type="text" autocomplete="off" placeholder="cth. Farah atau DA1114" value="' + esc(state.carian) + '"></div>' +
+      '<div class="baris" style="margin-bottom:10px"><button type="button" class="btn btn-kecil" data-action="muat-semula">Muat semula</button></div>' +
+      (senarai.length ? '<ul class="senarai-atlet">' + kad + '</ul>' : '<p class="redup">Tiada atlet dijumpai. Jurulatih perlu mengimport senarai atlet dalam Sheet dahulu.</p>') +
+      (state.atlet.length === 0 ? '<div class="baris" style="margin-top:12px"><button type="button" class="btn" data-action="daftar">Senarai kosong — daftar atlet baharu</button></div>' : "") +
+      '</section>';
+  }
+
+  function skrinDaftar() {
+    return '<section class="panel">' +
+      '<div class="baris" style="justify-content:space-between"><h1 style="margin:0">Daftar atlet baharu</h1>' +
+      '<button type="button" class="btn btn-kecil" data-action="balik-senarai">← Senarai</button></div>' +
+      '<p class="redup">Isi maklumat asas. Selepas daftar, lengkapkan biodata, antropometri dan gambar profil.</p>' +
+      '<form id="borang-daftar" novalidate>' +
+      '<div class="grid2">' +
+      '<div class="medan"><label for="d-nama">Nama penuh <span class="ralat">*</span></label><input id="d-nama" type="text" autocomplete="off" maxlength="120"></div>' +
+      '<div class="medan"><label for="d-bib">Bib <span class="ralat">*</span></label><input id="d-bib" type="text" autocomplete="off" maxlength="24"></div>' +
+      '<div class="medan"><label for="d-jantina">Jantina <span class="ralat">*</span></label><select id="d-jantina"><option value="">— Pilih —</option><option value="Lelaki">Lelaki</option><option value="Perempuan">Perempuan</option></select></div>' +
+      '<div class="medan"><label for="d-acara">Acara</label><input id="d-acara" type="text" autocomplete="off" maxlength="160" placeholder="cth. 100m, 200m"></div>' +
+      '</div>' +
+      '<label class="pdpa-kotak"><input id="d-pdpa" type="checkbox"><span>Atlet bersetuju data peribadi &amp; kesihatan disimpan untuk tujuan latihan sukan (Akta Perlindungan Data Peribadi 2010).</span></label>' +
+      '<div class="baris" style="margin-top:12px"><button type="submit" class="btn btn-utama">Daftar &amp; lengkapkan biodata</button></div>' +
+      '</form></section>';
+  }
+
+  function skrinAtlet() {
+    var d = state.data || {};
+    var a = d.atlet || {};
+    var nama = a.nama || (state.form && state.form.nama) || "Atlet";
+    var foto = state.fotoPratonton || state.foto[state.atletId] || "";
+    var av = foto
+      ? '<img class="avatar avatar-besar" src="' + esc(foto) + '" alt="Gambar profil">'
+      : '<span class="avatar avatar-besar" aria-hidden="true">' + esc(inisial(nama)) + '</span>';
+    var sub = state.sub;
+    var h = '<section class="panel">' +
+      '<div class="baris" style="justify-content:space-between">' +
+      '<button type="button" class="btn btn-kecil" data-action="balik-senarai">← Senarai atlet</button>' +
+      '<button type="button" class="btn btn-kecil" data-action="muat-semula">Muat semula</button></div>' +
+      '<div class="baris" style="margin-top:10px;flex-wrap:nowrap">' + av +
+      '<div><div style="font-weight:700;font-size:17px">' + esc(nama) + '</div>' +
+      '<div class="kecil">Bib ' + esc(a.bib || "—") + ' · ' + esc(a.acara || "—") + '</div>' +
+      (a.jantina ? '<div class="kecil">' + esc(a.jantina) + '</div>' : "") + '</div></div>' +
+      '<div class="sub-tab" role="tablist" aria-label="Bahagian">' +
+      ['profil', 'pelan', 'log'].map(function (s) {
+        var lbl = s === 'profil' ? 'Profil' : s === 'pelan' ? 'Pelan' : 'Log sesi';
+        return '<button type="button" role="tab" aria-selected="' + (sub === s ? "true" : "false") + '" class="sub-btn" data-action="sub" data-sub="' + s + '">' + lbl + '</button>';
+      }).join("") + '</div></section>';
+
+    if (sub === "profil") h += htmlProfil();
+    else if (sub === "pelan") h += htmlPelan();
+    else h += htmlLog();
+    return h;
+  }
+
+  function htmlProfil() {
+    var f = state.form || { antro: {} };
+    var m = kiraMetrik(f);
+    var foto = state.fotoPratonton || state.foto[state.atletId] || "";
+    var h = sepanduk() + '<section class="panel">';
+    h += '<h2>Gambar profil</h2><div class="baris" style="flex-wrap:nowrap">' +
+      (foto ? '<img class="avatar avatar-besar" src="' + esc(foto) + '" alt="Gambar profil">' : '<span class="avatar avatar-besar" aria-hidden="true">' + esc(inisial(f.nama)) + '</span>') +
+      '<div><button type="button" class="btn btn-kecil" data-action="pilih-foto">Pilih gambar…</button>' +
+      '<input id="input-foto" type="file" accept="image/*" hidden>' +
+      '<p class="kecil" style="margin:6px 0 0">Dikecilkan kepada 512 px (JPEG) dan disimpan dalam folder Drive jurulatih.</p></div></div>';
+    h += '</section>';
+    h += '<section class="panel"><h2>Biodata</h2>' +
+      '<form id="borang-profil" novalidate>' +
+      '<div class="grid2">' +
+      medanTeks("nama", "Nama penuh", f.nama, true) +
+      medanTeks("bib", "Bib", f.bib, true) +
+      '<div class="medan"><label for="f-jantina">Jantina</label><select id="f-jantina" data-medan="jantina"><option value="">— Pilih —</option>' +
+      '<option value="Lelaki"' + (f.jantina === "Lelaki" ? " selected" : "") + '>Lelaki</option>' +
+      '<option value="Perempuan"' + (f.jantina === "Perempuan" ? " selected" : "") + '>Perempuan</option></select></div>' +
+      '<div class="medan"><label for="f-tl">Tarikh lahir</label><input id="f-tl" type="date" data-medan="tarikhLahir" value="' + esc(f.tarikhLahir) + '"></div>' +
+      medanTeks("acara", "Acara", f.acara) +
+      medanTeks("pb", "Rekod peribadi (PB)", f.pb) +
+      '</div>' +
+      '<div class="medan"><label for="f-bio">Bio ringkas</label><textarea id="f-bio" data-medan="bio">' + esc(f.bio) + '</textarea></div>' +
+      '<div class="grid2">' + medanTeks("institusi", "Institusi", f.institusi) + medanTeks("emel", "E-mel", f.emel) + '</div>' +
+      medanTeks("noTelefon", "No. telefon", f.noTelefon) +
+      '<h3>Antropometri <span class="kecil">(semua pilihan)</span></h3>' +
+      '<div class="grid2">' +
+      MEDAN_ANTRO.map(function (mm) {
+        return '<div class="medan"><label for="a-' + mm[0] + '">' + esc(mm[1]) + ' <span class="kecil">(' + esc(mm[2]) + ')</span></label>' +
+          '<input id="a-' + mm[0] + '" type="number" inputmode="decimal" step="0.1" data-antro="' + mm[0] + '" value="' + esc(f.antro[mm[0]] || "") + '"></div>';
+      }).join("") + '</div>' +
+      '<div class="panel" style="background:var(--sel2)"><div class="kecil">Dikira automatik</div>' +
+      '<div class="baris" style="gap:18px;margin-top:6px">' +
+      '<div><div class="kecil">BMI</div><strong>' + (m.bmi ? m.bmi.toFixed(1) + " (" + m.kategori + ")" : "—") + '</strong></div>' +
+      '<div><div class="kecil">PHV anggaran (Mirwald 2002)</div><strong>' + (m.phv !== null ? m.phv.toFixed(1) + " tahun" : esc(m.notaPhv || "—")) + '</strong></div>' +
+      '</div><p class="kecil">PHV ialah anggaran, bukan diagnosis perubatan.</p></div>' +
+      '<label class="pdpa-kotak"><input id="f-pdpa" type="checkbox" data-medan="pdpa"' + (f.pdpa ? " checked" : "") + '>' +
+      '<span>Atlet bersetuju data peribadi &amp; kesihatan disimpan untuk tujuan latihan sukan (Akta Perlindungan Data Peribadi 2010).</span></label>' +
+      (state.data && state.data.atlet && state.data.atlet.tarikhPersetujuan ? '<p class="kecil">Tarikh persetujuan: ' + esc(formatTarikh(state.data.atlet.tarikhPersetujuan)) + '</p>' : "") +
+      '<div class="baris" style="margin-top:12px"><button type="submit" class="btn btn-utama">Simpan biodata</button></div>' +
+      '</form></section>';
+    return h;
+  }
+
+  function medanTeks(nama, label, nilai, wajib) {
+    var id = "f-" + nama;
+    return '<div class="medan"><label for="' + id + '">' + esc(label) + (wajib ? ' <span class="ralat">*</span>' : ' <span class="kecil">(pilihan)</span>') + '</label>' +
+      '<input id="' + id + '" type="text" autocomplete="off" data-medan="' + nama + '" value="' + esc(nilai || "") + '"></div>';
+  }
+
+  function htmlPelan() {
+    var d = state.data || {};
+    var senaraiPelan = Array.isArray(d.pelan) ? d.pelan : [];
+    var sesi = Array.isArray(d.sesi) ? d.sesi : [];
+    if (!senaraiPelan.length) {
+      return sepanduk() + '<section class="panel"><h2>Pelan latihan</h2><p class="redup">Jurulatih belum menghantar pelan untuk acara ini. Sila tunggu atau tanya jurulatih.</p></section>';
+    }
+    var p = senaraiPelan[senaraiPelan.length - 1];
+    var h = sepanduk() + '<section class="panel"><h2>Pelan latihan — ' + esc(p.acara || "") + '</h2>' +
+      '<p class="redup">' + esc(p.jenisPelan || "") + ' · ' + esc(p.kumpulan || "") + ' · ' + esc(p.tahap || "") + '<br>' +
+      'Mula ' + esc(formatTarikh(p.tarikhMula)) + ' · Kejohanan ' + esc(p.tarikhKejohanan ? formatTarikh(p.tarikhKejohanan) : "—") +
+      ' · ' + esc(p.minggu) + ' minggu · ' + esc(p.jumlahSesi || sesi.length) + ' sesi</p>';
+    var ikutMinggu = {};
+    sesi.forEach(function (s) {
+      var w = String(s.minggu || "1");
+      if (!ikutMinggu[w]) ikutMinggu[w] = [];
+      ikutMinggu[w].push(s);
+    });
+    var mingguSenarai = Object.keys(ikutMinggu).sort(function (a, b) { return Number(a) - Number(b); });
+    mingguSenarai.forEach(function (w) {
+      var list = ikutMinggu[w].slice().sort(function (a, b) { return String(a.tarikh).localeCompare(String(b.tarikh)); });
+      var fasa = list[0] ? (list[0].fasa || "") : "";
+      var buka = state.buka["w" + w] === true;
+      var jumMin = list.reduce(function (s, x) { return s + (Number(x.tempohMinit) || 0); }, 0);
+      h += '<div class="minggu"><button type="button" class="minggu-kepala" aria-expanded="' + (buka ? "true" : "false") + '" data-action="toggle-minggu" data-kunci="w' + esc(w) + '">' +
+        '<span><strong>Minggu ' + esc(w) + '</strong> <span class="lencana lencana-utama">' + esc(fasa) + '</span></span>' +
+        '<span class="klik-turun">' + esc(list.length) + ' sesi' + (jumMin ? ' · ' + esc(jumMin) + ' min' : '') + ' ' + (buka ? '▴' : '▾') + '</span></button>';
+      if (buka) {
+        h += '<div class="minggu-isi">' + list.map(function (s) {
+          var ukuran = [];
+          if (s.tempohMinit) ukuran.push(s.tempohMinit + " min");
+          if (s.jarakKm) ukuran.push(s.jarakKm + " km");
+          return '<div class="sesi"><div class="sesi-tajuk">' + esc(s.tajuk || "") + '</div>' +
+            '<div class="kecil">' + esc(formatTarikh(s.tarikh)) + ' · ' + esc(s.komponen || "") + (ukuran.length ? ' · ' + esc(ukuran.join(' · ')) : '') + '</div>' +
+            (s.keterangan ? '<div class="kecil" style="margin-top:3px">' + esc(s.keterangan) + '</div>' : '') + '</div>';
+        }).join("") + '</div>';
+      }
+      h += '</div>';
+    });
+    h += '</section>';
+    return h;
+  }
+
+  function htmlLog() {
+    var d = state.data || {};
+    var log = Array.isArray(d.log) ? d.log : [];
+    var antri = bacaAntrian().filter(function (x) { return x.jenis === "log" && x.muatan && String(x.muatan.idAtlet) === String(state.atletId); });
+    var h = sepanduk() + '<section class="panel"><h2>Log sesi latihan</h2>' +
+      '<form id="borang-log" novalidate>' +
+      '<div class="grid2">' +
+      '<div class="medan"><label for="log-tarikh">Tarikh</label><input id="log-tarikh" type="date" value="' + esc(hariIniISO()) + '"></div>' +
+      '<div class="medan"><label for="log-jenis">Jenis</label><select id="log-jenis">' +
+      JENIS.map(function (j) { return '<option value="' + esc(j) + '">' + esc(j) + '</option>'; }).join("") + '</select></div>' +
+      '<div class="medan"><label for="log-tempoh">Tempoh (min)</label><input id="log-tempoh" type="number" inputmode="numeric" step="1" min="1" max="360" value="60"></div>' +
+      '<div class="medan"><label for="log-rpe">RPE (1–10)</label><input id="log-rpe" type="number" inputmode="numeric" step="1" min="1" max="10" value="6"></div>' +
+      '</div>' +
+      '<div class="medan"><label for="log-catatan">Catatan</label><input id="log-catatan" type="text" maxlength="300" placeholder="cth. Tempo 20 min, teknik pagar"></div>' +
+      '<div class="baris" style="justify-content:space-between"><span class="lencana lencana-utama" id="beban-au">Beban: 360 AU</span>' +
+      '<button type="submit" class="btn btn-utama">Simpan &amp; hantar</button></div>' +
+      '</form></section>';
+
+    h += '<section class="panel"><h2>Log terkini</h2>';
+    if (!log.length && !antri.length) {
+      h += '<p class="redup">Belum ada log sesi.</p>';
+    } else {
+      h += '<table class="jadual-log"><thead><tr><th>Tarikh</th><th>Jenis</th><th>Min</th><th>RPE</th><th>Beban</th></tr></thead><tbody>';
+      antri.forEach(function (q) {
+        h += '<tr><td>' + esc(formatTarikh(q.muatan.tarikh)) + '</td><td>' + esc(q.muatan.jenis) + '</td><td>' + esc(q.muatan.tempohMinit) + '</td><td>' + esc(q.muatan.rpe) + '</td>' +
+          '<td><span class="lencana lencana-amaran">Belum dihantar</span></td></tr>';
+      });
+      log.forEach(function (l) {
+        var au = l.bebanAU !== undefined && l.bebanAU !== "" ? l.bebanAU : Math.round(Number(l.tempohMinit || 0) * Number(l.rpe || 0));
+        h += '<tr><td>' + esc(formatTarikh(l.tarikh)) + '</td><td>' + esc(labelJenis(l.jenis)) + '</td><td>' + esc(l.tempohMinit) + '</td><td>' + esc(l.rpe) + '</td><td>' + esc(au) + ' AU</td></tr>';
+      });
+      h += '</tbody></table>';
+    }
+    h += '</section>';
+    return h;
+  }
+
+  function muatFoto(id, gambarId) {
+    if (!id || !gambarId) return;
+    if (state.foto[id] || state.fotoCuba[id]) return;
+    state.fotoCuba[id] = true;
+    api("getFoto", { idAtlet: id }).then(function (r) {
+      if (r && r.dataUrl) { state.foto[id] = r.dataUrl; render(); }
+    }).catch(function () { /* guna inisial */ });
+  }
+
+  function render() {
+    var app = el("app");
+    if (!app) return;
+    if (state.skrin === "sambung") app.innerHTML = sepanduk() + skrinSambung();
+    else if (state.skrin === "senarai") app.innerHTML = sepanduk() + skrinSenarai();
+    else if (state.skrin === "daftar") app.innerHTML = sepanduk() + skrinDaftar();
+    else app.innerHTML = skrinAtlet();
+    if (state.sibuk) {
+      var b = app.querySelector("button[type=submit]");
+      if (b) b.disabled = true;
+    }
+    // muat gambar profil melalui API (proksi Drive) bagi atlet yang dipaparkan
+    if (state.skrin === "senarai") {
+      var q = String(state.carian || "").trim().toLowerCase();
+      state.atlet.forEach(function (a) {
+        var cocok = !q || String(a.nama || "").toLowerCase().indexOf(q) !== -1 || String(a.bib || "").toLowerCase().indexOf(q) !== -1;
+        if (cocok && a.gambarId) muatFoto(a.idAtlet, a.gambarId);
+      });
+    } else if (state.skrin === "atlet" && state.data && state.data.atlet && state.data.atlet.gambarId) {
+      muatFoto(state.atletId, state.data.atlet.gambarId);
+    }
+  }
+
+  function kemasKiniBeban() {
+    var t = angka((el("log-tempoh") || {}).value), r = angka((el("log-rpe") || {}).value);
+    var l = el("beban-au");
+    if (l) l.textContent = "Beban: " + Math.round((t || 0) * (r || 0)) + " AU";
+  }
+
+  /* ---------- peristiwa ---------- */
+  document.addEventListener("submit", function (e) {
+    var f = e.target;
+    if (!f || !f.id) return;
+    if (f.id === "borang-sambung") {
+      e.preventDefault();
+      sambung((el("api-url") || {}).value, (el("kod-jemputan") || {}).value);
+    } else if (f.id === "borang-profil") {
+      e.preventDefault();
+      simpanProfil();
+    } else if (f.id === "borang-daftar") {
+      e.preventDefault();
+      daftarAtlet();
+    } else if (f.id === "borang-log") {
+      e.preventDefault();
+      var btn = f.querySelector("button[type=submit]");
+      if (btn) btn.disabled = true;
+      hantarLog({
+        tarikh: (el("log-tarikh") || {}).value || hariIniISO(),
+        jenis: (el("log-jenis") || {}).value || "",
+        tempohMinit: (el("log-tempoh") || {}).value,
+        rpe: (el("log-rpe") || {}).value,
+        catatan: (el("log-catatan") || {}).value || ""
+      }).then(function (r) {
+        if (btn) btn.disabled = false;
+        if (r && r.ok) {
+          if (el("log-catatan")) el("log-catatan").value = "";
+          render();
+          toast(r.mesej || "Log disimpan.");
+        } else {
+          render();
+          toast((r && r.mesej) || "Log gagal disimpan.");
+        }
+      });
+    }
+  });
+
+  document.addEventListener("click", function (e) {
+    var b = e.target && e.target.closest ? e.target.closest("[data-action]") : null;
+    if (!b) return;
+    var aksi = b.getAttribute("data-action");
+    if (aksi === "pilih-atlet") pilihAtlet(b.getAttribute("data-id"));
+    else if (aksi === "tukar-kod") {
+      try { localStorage.removeItem(LS_KOD); } catch (err) {}
+      state.kod = ""; state.skrin = "sambung"; state.muatMesej = ""; render();
+    } else if (aksi === "muat-semula") {
+      if (state.skrin === "senarai") sambung(state.apiUrl, state.kod);
+      else muatSemulaAtlet().then(function (ok) { if (ok) toast("Data dimuat semula."); else toast("Tidak dapat memuat semula (luar talian)."); });
+    } else if (aksi === "balik-senarai") { state.skrin = "senarai"; state.dariCache = false; render(); }
+    else if (aksi === "daftar") { state.skrin = "daftar"; render(); }
+    else if (aksi === "sub") { state.sub = b.getAttribute("data-sub"); render(); }
+    else if (aksi === "toggle-minggu") {
+      var k = b.getAttribute("data-kunci");
+      state.buka[k] = !state.buka[k];
+      render();
+    } else if (aksi === "hantar-antrian") {
+      hantarAntrian().then(function (r) {
+        if (r.dihantar === 0) toast("Masih luar talian. Cuba lagi nanti.");
+        else toast(r.dihantar + " tindakan dihantar" + (r.baki ? " (" + r.baki + " tinggal)" : "") + ".");
+        muatSemulaAtlet();
+      });
+    } else if (aksi === "pilih-foto") {
+      var inp = el("input-foto");
+      if (inp) inp.click();
+    } else if (aksi === "lihat-cache") {
+      var c = bacaCache();
+      if (c && c.idAtlet) { state.atletId = c.idAtlet; state.data = c.data; state.form = binaForm(c.data.atlet || {}); state.dariCache = true; state.skrin = "atlet"; render(); }
+    }
+  });
+
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (!t) return;
+    if (t.id === "input-foto" && t.files && t.files[0]) prosesFoto(t.files[0]);
+    if (t.getAttribute && t.getAttribute("data-medan") === "pdpa" && state.form) state.form.pdpa = !!t.checked;
+    if (t.getAttribute && t.getAttribute("data-antro") && state.form) {
+      state.form.antro[t.getAttribute("data-antro")] = t.value;
+      var m = kiraMetrik(state.form);
+      var app = el("app");
+      if (app) {
+        var calc = app.querySelector(".panel .baris strong");
+      }
+      refreshKiraan();
+    }
+  });
+
+  document.addEventListener("input", function (e) {
+    var t = e.target;
+    if (!t || !t.getAttribute) return;
+    var md = t.getAttribute("data-medan");
+    if (md && state.form && t.id && t.id.indexOf("f-") === 0 && t.type !== "checkbox") {
+      if (md === "tarikhLahir" || md === "jantina") { state.form[md] = t.value; refreshKiraan(); }
+      else state.form[md] = t.value;
+    }
+    if (t.getAttribute("data-antro") && state.form) { state.form.antro[t.getAttribute("data-antro")] = t.value; refreshKiraan(); }
+    if (t.id === "carian") {
+      state.carian = t.value;
+      var app2 = el("app");
+      if (app2) {
+        var pos = t.selectionStart;
+        render();
+        var c = el("carian");
+        if (c) { c.focus(); try { c.setSelectionRange(pos, pos); } catch (err) {} }
+      }
+    }
+    if (t.id === "log-tempoh" || t.id === "log-rpe") kemasKiniBeban();
+  });
+
+  function refreshKiraan() {
+    if (!state.form) return;
+    var m = kiraMetrik(state.form);
+    var wadah = document.querySelector("#app .panel .baris strong");
+    if (!wadah) return;
+    var panel = document.querySelector("#app .panel[style]") || document.querySelectorAll("#app .panel")[1];
+    var strongs = panel ? panel.querySelectorAll("strong") : [];
+    if (strongs.length >= 2) {
+      strongs[0].textContent = m.bmi ? m.bmi.toFixed(1) + " (" + m.kategori + ")" : "—";
+      strongs[1].textContent = m.phv !== null ? m.phv.toFixed(1) + " tahun" : (m.notaPhv || "—");
+    }
+  }
+
+  /* ---------- init ---------- */
+  function init() {
+    state.apiUrl = bacaLS(LS_API, "") || API_LALAI;
+    state.kod = bacaLS(LS_KOD, "") || "";
+    state.skrin = "sambung";
+    render();
+    if (state.kod) {
+      api("bootstrap", { kod: state.kod }).then(function (r) {
+        state.atlet = Array.isArray(r.atlet) ? r.atlet : [];
+        state.skrin = "senarai";
+        render();
+      }).catch(function (err) {
+        state.muatMesej = err.rangkaian ? "Tidak dapat menghubungi pelayan. Semak internet, kemudian cuba lagi." : err.message;
+        render();
+      });
+    }
+    cubaAntrianOtomatik();
+    window.addEventListener("online", function () { cubaAntrianOtomatik(); });
+  }
+
+  window.AppAtlet = {
+    state: state,
+    sambung: sambung,
+    pilihAtlet: pilihAtlet,
+    daftarAtlet: daftarAtlet,
+    simpanProfil: simpanProfil,
+    prosesFoto: prosesFoto,
+    hantarLog: hantarLog,
+    hantarAntrian: hantarAntrian,
+    bacaAntrian: bacaAntrian,
+    render: render
+  };
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
+</script>
+</body>
+</html>

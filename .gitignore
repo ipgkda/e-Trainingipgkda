@@ -1,0 +1,7 @@
+# alatan tempatan (gh.exe disalin di sini)
+.tools/
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+publish-atlet/
