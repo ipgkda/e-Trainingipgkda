@@ -1,7 +1,9 @@
 /**
  * =====================================================================
- *  LATIHAN SERIUS IPGK DARULAMAN — Code.gs  (v1.2.0 · 2026.12.24-4)
- *  Pangkalan data Google Sheets untuk App Latihan Serius.
+ *  e-Training IPGKDA — Code.gs  (v1.4.0 · 2026.12.25-3)
+ *  Pangkalan data Google Sheets untuk App e-Training IPGKDA (IPGK Darulaman).
+ *  Aksi: bootstrap, getAtlet, simpanProfil, muatNaikFoto, getFoto, simpanLog,
+ *        hantarPelan, getTugasan, padamPelan, getLog, aiChat (proksi AI).
  * =====================================================================
  *  CARA PASANG (sekali sahaja):
  *   1. Dalam Sheet ini: Extensions > Apps Script.
