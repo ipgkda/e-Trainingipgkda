@@ -90,6 +90,14 @@ function tetapkanKunciAiMenu() {
   props.setProperty('kunciAI', kunci);
   ui.alert('Kunci API AI disimpan. Panel Analisis dalam app boleh digunakan sekarang.');
 }
+/** Jalankan fungsi ini SEKALI dari editor Apps Script untuk memberi kebenaran UrlFetchApp (script.external_request). */
+function semakKuasaAi() {
+  const jawab = UrlFetchApp.fetch(AI_URL.replace(/\/+$/, '') + '/models', { muteHttpExceptions: true });
+  const mesej = 'Kebenaran UrlFetchApp OK. Kod HTTP dari TokenRouter: ' + jawab.getResponseCode();
+  Logger.log(mesej);
+  return mesej;
+}
+
 function statusMenu() {
   const ss = ss_();
   const baris = [];
