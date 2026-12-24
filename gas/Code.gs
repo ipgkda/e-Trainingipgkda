@@ -1,7 +1,7 @@
 /**
  * =====================================================================
- *  e-TRAINING IPGKDA — Code.gs  (v1.3.0 · 2026.12.24-5)
- *  Pangkalan data Google Sheets untuk App e-Training IPGKDA.
+ *  LATIHAN SERIUS IPGK DARULAMAN — Code.gs  (v1.2.0 · 2026.12.24-4)
+ *  Pangkalan data Google Sheets untuk App Latihan Serius.
  * =====================================================================
  *  CARA PASANG (sekali sahaja):
  *   1. Dalam Sheet ini: Extensions > Apps Script.
@@ -23,7 +23,7 @@
 
 const SHEET_ID  = '1YnBPzEIn36WYlIecR2VU2I_A0FzoMoPtGtWm4UxzpVE';
 const FOLDER_ID = '1cJL1MWTBbK9hKPQbNSwiAWNnGfw4yN10'; // folder Drive gambar atlet
-const VERSI     = '1.3.0';
+const VERSI     = '1.2.0';
 const TZ        = 'Asia/Kuala_Lumpur';
 
 const HEADERS = {
@@ -61,7 +61,7 @@ const MEDAN_ANTRO = [
  * ===================================================================== */
 function onOpen() {
   SpreadsheetApp.getUi()
-    .createMenu('e-Training IPGKDA')
+    .createMenu('Latihan Serius')
     .addItem('1) Setup tab & header', 'setupMenu')
     .addItem('2) Import 20 atlet MSIPGM', 'importAtletBenihMenu')
     .addItem('3) Kod jemputan baharu', 'resetKodMenu')
@@ -146,14 +146,14 @@ function isiPanduan_() {
     ['5', 'Atlet buka URL di telefon > masukkan kod jemputan > pilih nama/bib > isi biodata, antropometri, gambar & log sesi.'],
     ['6', 'Jurulatih guna app (jana pelan acara/larian) > butang "Hantar ke Sheet" untuk atlet terpilih.'],
     ['7', 'Semua data masuk ke tab: Atlet, Pelan, PelanSesi, LogSesi. Gambar atlet masuk folder Drive yang ditetapkan.'],
-    ['8', 'Jangan tukar nama tab atau nama lajur. Untuk kod jemputan baharu: menu e-Training IPGKDA > 3) Kod jemputan baharu.'],
+    ['8', 'Jangan tukar nama tab atau nama lajur. Untuk kod jemputan baharu: menu Latihan Serius > Kod jemputan baharu.'],
     ['9', 'Data peribadi/kesihatan (PDPA 2010): simpan hanya untuk tujuan latihan sukan; atlet mesti menanda persetujuan dalam app.']
   ];
   if (sh.getLastRow() < 2) sh.getRange(2, 1, langkah.length, 2).setValues(langkah);
 }
 
 /* =====================================================================
- * IMPORT 20 ATLET MSIPGM (benih) — menu "e-Training IPGKDA"
+ * IMPORT 20 ATLET MSIPGM (benih) — menu "Latihan Serius"
  * ===================================================================== */
 const ATLET_BENIH = [
   { bib: 'DA1113', nama: 'Nik Nurhanim Nafisa binti Salman', jantina: 'Perempuan', umur: 22, acara: 'Lompat Jauh, Lompat Kijang' },
@@ -285,6 +285,24 @@ function apiPadamPelan_(data) {
   } finally {
     try { lock.releaseLock(); } catch (e) { /* abaikan */ }
   }
+}
+
+/** Semua log sesi (untuk tab Analisis app jurulatih), disusun tarikh menaik (tie: idLog menaik). */
+function apiGetLog_(data) {
+  semakKod_(data.kod);
+  const log = baca_semua_('LogSesi').map(function (l) {
+    return {
+      idLog: String(l.idLog || ''), idAtlet: String(l.idAtlet || ''),
+      bib: String(l.bib || ''), nama: String(l.nama || ''),
+      tarikh: String(l.tarikh || ''), jenis: String(l.jenis || ''),
+      tempohMinit: Number(l.tempohMinit) || 0, rpe: Number(l.rpe) || 0,
+      bebanAU: Number(l.bebanAU) || 0, catatan: String(l.catatan || '')
+    };
+  }).sort(function (x, y) {
+    return String(x.tarikh).localeCompare(String(y.tarikh)) ||
+      String(x.idLog).localeCompare(String(y.idLog));
+  });
+  return { ok: true, log: log };
 }
 
 /* =====================================================================
@@ -427,15 +445,15 @@ function doGet(e) {
     html = HtmlService.createHtmlOutputFromFile('Index').getContent();
   } catch (err) {
     html = '<!DOCTYPE html><html lang="ms"><head><meta charset="utf-8">' +
-      '<meta name="viewport" content="width=device-width, initial-scale=1"><title>e-Training IPGKDA</title></head>' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1"><title>Latihan Serius</title></head>' +
       '<body style="font-family:system-ui,sans-serif;padding:24px;line-height:1.5">' +
-      '<h1>e-Training IPGKDA — App Atlet</h1>' +
+      '<h1>Latihan Serius — App Atlet</h1>' +
       '<p>App atlet (<code>Index.html</code>) belum ditampal dalam projek Apps Script ini.</p>' +
       '<p>Tampal fail HTML bernama <b>Index</b> dalam Apps Script, kemudian deploy semula sebagai Web App.</p>' +
       '</body></html>';
   }
   return HtmlService.createHtmlOutput(html)
-    .setTitle('e-Training IPGKDA — Atlet')
+    .setTitle('Latihan Serius — Atlet')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
@@ -455,6 +473,7 @@ function doPost(e) {
       case 'hantarPelan': return json_(apiHantarPelan_(data));
       case 'getTugasan':  return json_(apiGetTugasan_(data));
       case 'padamPelan':  return json_(apiPadamPelan_(data));
+      case 'getLog':      return json_(apiGetLog_(data));
       default:            return json_({ ok: false, error: 'Aksi tidak dikenali: ' + String(data.action || '') });
     }
   } catch (err) {

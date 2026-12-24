@@ -65,6 +65,24 @@ def proses(m):
             "dihantarPada": "2026-12-24T14:10:00.000Z",
         }
         return {"ok": True, "idPelan": p.get("idPelan", ""), "jumlahSesi": sesi, "minggu": p.get("minggu", 0)}
+    if aksi == "getLog":
+        if m.get("kod") != "TESTKOD":
+            return {"ok": False, "error": "Kod jemputan tidak sah."}
+        log = []
+        for i in range(18):
+            tarikh = "2026-12-" + str(24 - i).zfill(2) if 24 - i >= 1 else "2026-11-" + str(30 + 24 - i).zfill(2)
+            ida = "DA1114" if i % 2 == 0 else "ATL-UJIAN-01"
+            log.append({
+                "idLog": "log%02d" % i, "idAtlet": ida,
+                "bib": "DA1114" if ida == "DA1114" else "C21",
+                "nama": "Farah Nabilah binti Jefri" if ida == "DA1114" else "AHMAD",
+                "tarikh": tarikh, "jenis": "Pecut" if i % 3 else "Gym",
+                "tempohMinit": 45 + (i % 4) * 10, "rpe": 5 + (i % 4),
+                "bebanAU": (45 + (i % 4) * 10) * (5 + (i % 4)),
+                "catatan": "log tiruan",
+            })
+        log.sort(key=lambda r: r["tarikh"])
+        return {"ok": True, "log": log}
     if aksi == "padamPelan":
         ida = m.get("idAtlet")
         if not ida:

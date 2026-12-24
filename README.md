@@ -27,8 +27,11 @@ IPG Kampus Darulaman (MSIPGM 2026).
    CrossFit, renang (kolam/air terbuka), larian + kekuatan.
 7. **Beban** — log sRPE (minit × RPE) dan papan pemuka ACWR (akut 7 hari : kronik 28 hari ÷ 4).
 8. **PDF** — eksport cetak profil atlet dan pelan acara melalui dialog cetak pelayar.
-9. **Hantar ke Sheet** — hantar pelan acara/larian (dengan fasa) ke Google Sheet jurulatih melalui API Apps Script.
-10. **App Atlet** (`app-atlet.html`) — atlet buka https://ipgkda.github.io/e-Trainingipgkda/app-atlet.html,
+9. **Analisis** — graf interaktif (SVG tanpa pustaka luar): beban mingguan, ACWR 7:28 dengan zon risiko,
+   pematuhan pelan, monotoni & strain, trend prestasi (ujian masa/PB), antropometri dan kalendar konsistensi;
+   ringkasan pasukan atau setiap atlet; panel AI DeepSeek melalui OpenRouter (kunci API disimpan dalam pelayar sahaja).
+10. **Hantar ke Sheet** — hantar pelan acara/larian (dengan fasa) ke Google Sheet jurulatih melalui API Apps Script.
+11. **App Atlet** (`app-atlet.html`) — atlet buka https://ipgkda.github.io/e-Trainingipgkda/app-atlet.html,
     masukkan kod jemputan, pilih nama, isi biodata/antropometri, muat naik gambar dan log sesi. Log tanpa internet
     masuk antrian dan dihantar kemudian.
 
@@ -37,7 +40,7 @@ IPG Kampus Darulaman (MSIPGM 2026).
 - `gas/Code.gs` — kod Apps Script: mencipta tab `Atlet`, `Pelan`, `PelanSesi`, `LogSesi`, `Tetapan`, `Panduan`
   secara automatik; menu Sheet **e-Training IPGKDA** (setup, import 20 atlet MSIPGM, kod jemputan baharu).
 - API JSON: `bootstrap`, `getAtlet`, `simpanProfil`, `muatNaikFoto`, `getFoto`, `simpanLog`, `hantarPelan`,
-  `getTugasan`, `padamPelan`.
+  `getTugasan`, `padamPelan`, `getLog`.
 - `gas/uji-mock.mjs` — 66 ujian mock Apps Script (`node gas/uji-mock.mjs`).
 - `gas/mock-tugasan-server.py` — pelayan API tiruan (`http://127.0.0.1:18765/exec`, kod `TESTKOD`) untuk ujian UI.
 - `gas/uji-api-sebenar.mjs` — ujian pantas API sebenar (`node gas/uji-api-sebenar.mjs <KOD>`).

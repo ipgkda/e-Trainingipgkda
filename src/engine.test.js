@@ -281,6 +281,78 @@ ok(!!E.buildSeason({ sport: "lari", event: "5K", level: "beginner", hoursPerWeek
   ok(abaikan.acuteLoad === 0 && abaikan.acwr === null, "ACWR abaikan log tarikh hadapan");
 })();
 
+/* ---------- 9. analitik kemajuan (v1.5.0) ---------- */
+(function () {
+  const t = "2026-12-24"; // Khamis
+  const l = [
+    { athleteId: "A1", date: "2026-12-24", durationMin: 60, rpe: 7 }, // 420
+    { athleteId: "A1", date: "2026-12-22", durationMin: 30, rpe: 5 }, // 150
+    { athleteId: "A1", date: "2026-12-20", durationMin: 40, rpe: 5 }, // 200
+    { athleteId: "A1", date: "2026-12-17", durationMin: 50, rpe: 6 }, // 300
+    { athleteId: "A1", date: "2026-12-15", durationMin: 50, rpe: 6 }, // 300
+    { athleteId: "A1", date: "2026-12-10", durationMin: 45, rpe: 6 }, // 270
+    { athleteId: "B2", date: "2026-12-24", durationMin: 90, rpe: 8 }  // 720 atlet lain
+  ];
+  const w2 = E.computeWeeklyLoads(l, "A1", t, 2);
+  ok(w2.weeks.length === 2, "weekly: 2 minggu");
+  ok(w2.weeks[0].weekStart === "2026-12-14" && w2.weeks[0].weekEnd === "2026-12-20", "weekly: minggu Isnin-Ahad");
+  ok(w2.weeks[0].load === 800 && w2.weeks[0].sessions === 3 && w2.weeks[0].daysActive === 3, "weekly: 800 AU, 3 sesi, 3 hari (dapat " + JSON.stringify(w2.weeks[0]) + ")");
+  ok(w2.weeks[1].weekStart === "2026-12-21" && w2.weeks[1].load === 570 && w2.weeks[1].sessions === 2, "weekly: 570 AU, 2 sesi (minggu 21 Dis), atlet lain diabaikan");
+  const w3 = E.computeWeeklyLoads(l, "A1", t, 3);
+  ok(w3.weeks[0].weekStart === "2026-12-07" && w3.weeks[0].load === 270, "weekly: 3 minggu, 270 AU");
+  ok(E.computeWeeklyLoads([], "A1", t, 8).weeks.every((w) => w.load === 0 && w.sessions === 0), "weekly: kosong = 0");
+
+  const m2 = E.computeMonotonyStrain(l, "A1", t, 2).weeks;
+  ok(near(m2[0].monotony, 0.84, 0.01) && m2[0].strain === 672, "monotoni/strain minggu 14 Dis = 0.84 / 672 (dapat " + m2[0].monotony + " / " + m2[0].strain + ")");
+  ok(near(m2[1].monotony, 0.55, 0.01) && m2[1].strain === 313.5, "monotoni/strain minggu 21 Dis = 0.55 / 313.5 (dapat " + m2[1].monotony + " / " + m2[1].strain + ")");
+  const mKosong = E.computeMonotonyStrain([], "A1", t, 1).weeks[0];
+  ok(mKosong.monotony === null && mKosong.strain === null, "monotoni null bila tiada beban");
+
+  const ser = E.computeAcwrSeries(l, "A1", t, 28).series;
+  ok(ser.length === 28 && ser[27].date === t && ser[0].date === "2026-11-27", "acwrSeries: 28 titik, terakhir = hari ini");
+  ok(ser[27].acute === 770 && ser[27].chronicWeekly === 410, "acwrSeries: akut 770, kronik 410 (dapat " + ser[27].acute + ", " + ser[27].chronicWeekly + ")");
+  ok(ser[27].acwr === null && ser[27].status === "Tiada data", "acwrSeries: kurang 14 hari = Tiada data");
+  const lPadat = [];
+  for (let i = 0; i < 28; i++) lPadat.push({ athleteId: "A1", date: addDays(t, -i), durationMin: 60, rpe: 5 });
+  const s2 = E.computeAcwrSeries(lPadat, "A1", t, 28).series;
+  ok(near(s2[27].acwr, 1, 0.01) && s2[27].status === "Optimum", "acwrSeries: beban malar = 1.0 Optimum (dapat " + s2[27].acwr + ")");
+
+  const sesi = [{ tarikh: "2026-12-22", tajuk: "Sesi A" }, { tarikh: "2026-12-24", tajuk: "Sesi B" }, { tarikh: "2026-12-26", tajuk: "Akan datang" }];
+  const c = E.computeCompliance(sesi, l, "A1", t);
+  ok(c.dirancang === 2 && c.dilaksana === 2 && c.pct === 100 && c.lebih === 4, "pematuhan: 2/2 = 100%, lebih 4 (dapat " + JSON.stringify([c.dirancang, c.dilaksana, c.pct, c.lebih]) + ")");
+  ok(c.senarai.length === 2 && c.senarai[0].ada === true, "pematuhan: senarai hanya tarikh <= hari ini");
+  const c2 = E.computeCompliance([{ tarikh: "2026-12-22", tajuk: "X" }, { tarikh: "2026-12-23", tajuk: "Y" }], l, "A1", t);
+  ok(c2.dirancang === 2 && c2.dilaksana === 1 && c2.pct === 50, "pematuhan: 1/2 = 50%");
+  ok(E.computeCompliance([], l, "A1", t).pct === null, "pematuhan: tiada pelan = null");
+
+  const k = E.computeConsistency(l, "A1", t, 3);
+  ok(k.sesi === 6 && k.hariAktif === 6 && k.purataSesiMinggu === 2, "konsistensi: 6 sesi, 6 hari, 2 sesi/minggu");
+
+  const pr = E.computePerformanceTrend([
+    { tarikh: "2026-12-01", acara: "100m", jarakKm: 0.1, masa: "12.4" },
+    { tarikh: "2026-11-15", acara: "5K", jarakKm: 5, masa: "19:57" },
+    { tarikh: "2026-12-10", acara: "Lontar Peluru", masa: "11.20" }
+  ]).senarai;
+  ok(pr.length === 3 && pr[0].tarikh === "2026-11-15" && pr[1].tarikh === "2026-12-01", "prestasi: disusun tarikh menaik");
+  ok(pr[0].masaSaat === 1197 && pr[0].vdot === 50 && pr[0].masaTeks === "19:57", "prestasi: 5K 19:57 VDOT 50");
+  ok(pr[1].masaSaat === 12.4 && pr[1].masaTeks === "12.40 s" && pr[1].vdot === null, "prestasi: 100m 12.40 s, tiada VDOT");
+  ok(pr[2].vdot === null && pr[2].masaTeks === "11.20", "prestasi: acara padang simpan teks asal");
+
+  const prompt = E.buildAnalisisPrompt({
+    tarikh: t,
+    atlet: { nama: "Farah Nabilah binti Jefri", bib: "DA1114", jantina: "Perempuan", umur: 20, acara: "100m, 400m", antropometri: { tinggiBerdiriCm: 160, beratKg: 52, bmi: 20.3, phvTahun: 15 } },
+    acwr: { acwr: 1.12, status: "Optimum", acuteLoad: 570, chronicWeeklyLoad: 509.3, daysWithData: 18 },
+    mingguan: w3.weeks, monotoni: m2, pematuhan: c, konsistensi: k, prestasi: pr
+  });
+  ok(typeof prompt === "string" && prompt.includes("Farah Nabilah binti Jefri") && prompt.includes("DA1114"), "prompt: nama & bib");
+  ok(prompt.includes("ACWR: 1.12 (Optimum)") && prompt.includes("100m 12.40 s"), "prompt: ACWR & prestasi");
+  ok(prompt.includes("1. RINGKASAN") && prompt.includes("CADANGAN LATIHAN") && prompt.includes("AMARAN PERUBATAN"), "prompt: format jawapan");
+  ok(!/undefined|NaN/.test(prompt), "prompt: tiada undefined/NaN");
+  ok(prompt.split("\n").length <= 40, "prompt: <= 40 baris (dapat " + prompt.split("\n").length + ")");
+  const pKosong = E.buildAnalisisPrompt({ atlet: { nama: "X" } });
+  ok(!/undefined|NaN/.test(pKosong) && pKosong.includes("Belum direkod"), "prompt: data kosong tiada undefined");
+})();
+
 /* ---------- laporan ---------- */
 console.log("LULUS: " + pass + "  GAGAL: " + fail);
 if (fail) {

@@ -76,6 +76,23 @@
   .pdpa-kotak { display: flex; gap: 9px; align-items: flex-start; border: 1px solid var(--sempadan); border-radius: 10px; padding: 10px; margin-top: 6px; }
   .pdpa-kotak input { width: 18px; height: 18px; margin-top: 2px; }
   .klik-turun { font-size: 12px; color: var(--redup); }
+  /* sub tab Kemajuan */
+  .lencana-bahaya { color: var(--bahaya); border-color: var(--bahaya); }
+  .sub-tab { flex-wrap: wrap; }
+  .sub-btn { min-width: 0; }
+  @media (max-width: 400px) { .sub-btn { font-size: 12px; padding: 8px 3px; } }
+  .kpi-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); margin-bottom: 10px; }
+  .kpi { background: var(--sel2); border: 1px solid var(--sempadan); border-radius: 11px; padding: 9px 10px; min-width: 0; }
+  .kpi-lbl { font-size: 10.5px; color: var(--redup); text-transform: uppercase; letter-spacing: .03em; }
+  .kpi-nilai { font-size: 19px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+  .kpi-nota { font-size: 11.5px; color: var(--redup); margin-top: 2px; overflow-wrap: anywhere; }
+  .ringkasan-kemajuan { font-size: 13.5px; margin: 8px 0 0; }
+  .graf { display: block; width: 100%; height: auto; max-width: 100%; }
+  .graf-legenda { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+  .petak { display: inline-block; width: 11px; height: 11px; border-radius: 3px; background: var(--sel2); border: 1px solid var(--sempadan); }
+  .petak.aktif { background: var(--utama); border-color: var(--utama); }
+  .graf-tip { position: fixed; z-index: 98; max-width: 220px; background: var(--sel); color: var(--teks); border: 1px solid var(--sempadan); border-radius: 8px; padding: 6px 9px; font-size: 12px; line-height: 1.35; box-shadow: 0 6px 18px rgba(0,0,0,.18); pointer-events: none; }
+  .graf-tip[hidden] { display: none; }
   @media (prefers-reduced-motion: reduce) { * { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
 </style>
 </head>
@@ -88,6 +105,7 @@
 </header>
 <main id="app" aria-live="polite"></main>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<div id="graf-tip" class="graf-tip" role="tooltip" hidden></div>
 
 <script>
 (function () {
@@ -589,13 +607,14 @@
       '<div class="kecil">Bib ' + esc(a.bib || "—") + ' · ' + esc(a.acara || "—") + '</div>' +
       (a.jantina ? '<div class="kecil">' + esc(a.jantina) + '</div>' : "") + '</div></div>' +
       '<div class="sub-tab" role="tablist" aria-label="Bahagian">' +
-      ['profil', 'pelan', 'log'].map(function (s) {
-        var lbl = s === 'profil' ? 'Profil' : s === 'pelan' ? 'Pelan' : 'Log sesi';
+      ['profil', 'pelan', 'log', 'kemajuan'].map(function (s) {
+        var lbl = s === 'profil' ? 'Profil' : s === 'pelan' ? 'Pelan' : s === 'log' ? 'Log sesi' : 'Kemajuan';
         return '<button type="button" role="tab" aria-selected="' + (sub === s ? "true" : "false") + '" class="sub-btn" data-action="sub" data-sub="' + s + '">' + lbl + '</button>';
       }).join("") + '</div></section>';
 
     if (sub === "profil") h += htmlProfil();
     else if (sub === "pelan") h += htmlPelan();
+    else if (sub === "kemajuan") h += htmlKemajuan();
     else h += htmlLog();
     return h;
   }
@@ -728,6 +747,283 @@
       h += '</tbody></table>';
     }
     h += '</section>';
+    return h;
+  }
+
+  /* ---------- sub tab Kemajuan (kira di klien) ---------- */
+  function hariKeMS(iso) {
+    var p = String(iso).split("-");
+    return Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  }
+  function msKeHari(ms) {
+    var d = new Date(ms);
+    return d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0") + "-" + String(d.getUTCDate()).padStart(2, "0");
+  }
+  function tambahHariISO(iso, n) { return msKeHari(hariKeMS(iso) + n * 86400000); }
+  function hariMingguISO(iso) { return (new Date(hariKeMS(iso)).getUTCDay() + 6) % 7; }
+  function isninISO(iso) { return tambahHariISO(iso, -hariMingguISO(iso)); }
+  function ddmm(iso) { var p = String(iso).split("-"); return p.length < 3 ? String(iso) : Number(p[2]) + "/" + Number(p[1]); }
+  function num(v, dp) {
+    if (v === null || v === undefined || !isFinite(v)) return "—";
+    var f = Math.pow(10, dp === undefined ? 0 : dp);
+    return String(Math.round(Number(v) * f) / f);
+  }
+  function fmt1(v) { return String(Math.round(v * 10) / 10); }
+  function zonAcwr(a) {
+    if (a < 0.8) return "Kurang beban";
+    if (a <= 1.3) return "Optimum";
+    if (a <= 1.5) return "Waspada";
+    return "Risiko tinggi";
+  }
+  function logBebanSah(log, hariIni) {
+    var out = [];
+    (Array.isArray(log) ? log : []).forEach(function (l) {
+      if (!l) return;
+      var t = tarikhTempatan(l.tarikh);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(t) || t > hariIni) return;
+      var min = Number(l.tempohMinit) || 0, rpe = Number(l.rpe) || 0;
+      var beban = (min > 0 && rpe > 0) ? Math.round(min * rpe * 10) / 10 : 0;
+      out.push({ tarikh: t, beban: beban });
+    });
+    return out;
+  }
+  function kiraKemajuan(log, sesi, hariIni) {
+    var L = logBebanSah(log, hariIni);
+    var peta = {}, kiraLogHari = {};
+    L.forEach(function (x) {
+      peta[x.tarikh] = (peta[x.tarikh] || 0) + x.beban;
+      kiraLogHari[x.tarikh] = (kiraLogHari[x.tarikh] || 0) + 1;
+    });
+    var isninIni = isninISO(hariIni);
+    var mingguan = [];
+    for (var i = 7; i >= 0; i--) {
+      var mula = tambahHariISO(isninIni, -7 * i);
+      var akhir = tambahHariISO(mula, 6);
+      var jum = 0, aktif = 0, bilSesi = 0;
+      for (var j = 0; j < 7; j++) {
+        var t = tambahHariISO(mula, j);
+        if (t > hariIni) continue;
+        var b = peta[t] || 0;
+        if (b > 0) { jum += b; aktif++; }
+        bilSesi += kiraLogHari[t] || 0;
+      }
+      mingguan.push({ mula: mula, akhir: akhir, beban: Math.round(jum * 10) / 10, hariAktif: aktif, sesi: bilSesi });
+    }
+    var siri = [];
+    for (var o = 27; o >= 0; o--) {
+      var t2 = tambahHariISO(hariIni, -o);
+      var akut = 0, kronik = 0, hariData = 0;
+      for (var k = 0; k < 28; k++) {
+        var bd = peta[tambahHariISO(t2, -k)] || 0;
+        if (bd > 0) hariData++;
+        kronik += bd;
+        if (k < 7) akut += bd;
+      }
+      var kronikMingguan = kronik / 4;
+      var acwr = null, status = "Tiada data";
+      if (hariData >= 14 && kronikMingguan > 0) {
+        acwr = akut / kronikMingguan;
+        status = zonAcwr(acwr);
+      }
+      siri.push({
+        tarikh: t2, acwr: acwr === null ? null : Math.round(acwr * 100) / 100,
+        status: status, hariData: hariData
+      });
+    }
+    var semasa = siri[siri.length - 1];
+    var beban7 = 0, beban7Lepas = 0;
+    for (var a = 0; a < 7; a++) beban7 += peta[tambahHariISO(hariIni, -a)] || 0;
+    for (var a2 = 7; a2 < 14; a2++) beban7Lepas += peta[tambahHariISO(hariIni, -a2)] || 0;
+    beban7 = Math.round(beban7 * 10) / 10;
+    beban7Lepas = Math.round(beban7Lepas * 10) / 10;
+    var sesiMingguIni = 0;
+    for (var s7 = 0; s7 < 7; s7++) {
+      var ts = tambahHariISO(isninIni, s7);
+      if (ts > hariIni) break;
+      sesiMingguIni += kiraLogHari[ts] || 0;
+    }
+    var hariAktif4 = 0;
+    for (var h4 = 0; h4 < 28; h4++) {
+      if ((peta[tambahHariISO(hariIni, -h4)] || 0) > 0) hariAktif4++;
+    }
+    var dirancang = 0, dilaksana = 0;
+    (Array.isArray(sesi) ? sesi : []).forEach(function (s) {
+      if (!s) return;
+      var ts2 = tarikhTempatan(s.tarikh);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(ts2) || ts2 > hariIni) return;
+      dirancang++;
+      if ((kiraLogHari[ts2] || 0) > 0) dilaksana++;
+    });
+    var pematuhan = dirancang > 0 ? Math.round(dilaksana / dirancang * 100) : null;
+    var kalendar = [];
+    for (var w = 3; w >= 0; w--) {
+      var mulaW = tambahHariISO(isninIni, -7 * w);
+      var baris = [];
+      for (var d2 = 0; d2 < 7; d2++) {
+        var tk = tambahHariISO(mulaW, d2);
+        baris.push({ tarikh: tk, beban: peta[tk] || 0, akanDatang: tk > hariIni });
+      }
+      kalendar.push({ mula: mulaW, hari: baris });
+    }
+    var out = {
+      hari: hariIni, mingguan: mingguan, siri: siri, kalendar: kalendar,
+      acwr: semasa.acwr, acwrStatus: semasa.status, hariDataAcwr: semasa.hariData,
+      beban7: beban7, beban7Lepas: beban7Lepas, sesiMingguIni: sesiMingguIni,
+      hariAktif4: hariAktif4, dirancang: dirancang, dilaksana: dilaksana, pematuhan: pematuhan
+    };
+    out.ringkasan = ringkasanKemajuan(out);
+    return out;
+  }
+  function ringkasanKemajuan(K) {
+    var a1;
+    if (K.beban7 === 0 && K.beban7Lepas === 0) a1 = "Tiada log latihan dalam 14 hari terakhir.";
+    else if (K.beban7Lepas === 0) a1 = "Beban 7 hari terakhir ialah " + num(K.beban7, 0) + " AU; tiada data minggu sebelumnya untuk perbandingan.";
+    else {
+      var per = Math.round((K.beban7 - K.beban7Lepas) / K.beban7Lepas * 100);
+      if (per > 5) a1 = "Beban 7 hari terakhir (" + num(K.beban7, 0) + " AU) meningkat " + per + "% berbanding 7 hari sebelumnya.";
+      else if (per < -5) a1 = "Beban 7 hari terakhir (" + num(K.beban7, 0) + " AU) menurun " + Math.abs(per) + "% berbanding 7 hari sebelumnya.";
+      else a1 = "Beban 7 hari terakhir (" + num(K.beban7, 0) + " AU) hampir sama dengan 7 hari sebelumnya.";
+    }
+    var a2;
+    if (K.acwr === null) a2 = "ACWR belum dapat dikira kerana hanya " + K.hariDataAcwr + " hari mempunyai log (perlu sekurang-kurangnya 14 hari).";
+    else a2 = "ACWR semasa ialah " + num(K.acwr, 2) + " dengan status " + K.acwrStatus + ".";
+    var a3;
+    if (K.pematuhan === null) a3 = "Belum ada sesi pelan yang tarikhnya tiba untuk menilai pematuhan.";
+    else a3 = "Pematuhan pelan " + K.pematuhan + "% (" + K.dilaksana + " daripada " + K.dirancang + " sesi dirancang telah dilaksanakan).";
+    return a1 + " " + a2 + " " + a3;
+  }
+
+  function svgBebanMingguan(mingguan) {
+    var W = 320, H = 176, kiri = 8, kanan = 8, atas = 16, bawah = 34;
+    var plotW = W - kiri - kanan, plotH = H - atas - bawah;
+    var maks = 1;
+    mingguan.forEach(function (m) { if (m.beban > maks) maks = m.beban; });
+    var langkah = plotW / mingguan.length;
+    var barW = Math.min(26, Math.max(6, langkah - 8));
+    var s = '<svg class="graf" data-graf="beban-mingguan" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Graf bar beban mingguan lapan minggu terakhir">';
+    s += '<text x="' + kiri + '" y="10" font-size="9" style="fill:var(--redup)">AU (maks ' + esc(num(maks, 0)) + ')</text>';
+    mingguan.forEach(function (m, i) {
+      var cx = kiri + langkah * i + langkah / 2;
+      var h = m.beban > 0 ? Math.max(1, (m.beban / maks) * plotH) : 0;
+      var y = atas + plotH - h;
+      var x = cx - barW / 2;
+      var tip = "Minggu " + ddmm(m.mula) + "\u2013" + ddmm(m.akhir) + ": " + num(m.beban, 0) + " AU \u00b7 " + m.hariAktif + " hari aktif \u00b7 " + m.sesi + " sesi";
+      s += '<rect x="' + fmt1(x) + '" y="' + atas + '" width="' + fmt1(barW) + '" height="' + plotH + '" rx="3" style="fill:var(--sel2)" data-tip="' + esc(tip) + '"/>';
+      if (h > 0) s += '<rect x="' + fmt1(x) + '" y="' + fmt1(y) + '" width="' + fmt1(barW) + '" height="' + fmt1(h) + '" rx="3" style="fill:var(--utama)" data-tip="' + esc(tip) + '"/>';
+      s += '<text x="' + fmt1(cx) + '" y="' + (H - 12) + '" font-size="9" text-anchor="middle" style="fill:var(--redup)">' + ddmm(m.mula) + '</text>';
+    });
+    s += '<line x1="' + kiri + '" y1="' + (atas + plotH) + '" x2="' + (W - kanan) + '" y2="' + (atas + plotH) + '" style="stroke:var(--sempadan);stroke-width:1"/>';
+    s += '</svg>';
+    return s;
+  }
+
+  function svgAcwr(siri) {
+    var W = 320, H = 176, kiri = 32, kanan = 10, atas = 12, bawah = 30;
+    var plotW = W - kiri - kanan, plotH = H - atas - bawah;
+    var maksY = 2.0;
+    function yOf(v) {
+      var vv = Math.max(0, Math.min(v, maksY));
+      return atas + plotH - (vv / maksY) * plotH;
+    }
+    var n = siri.length;
+    function xOf(i) { return kiri + (n > 1 ? i / (n - 1) : 0) * plotW; }
+    var s = '<svg class="graf" data-graf="acwr-28-hari" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Graf garis ACWR 28 hari dengan jalur zon optimum 0.8 hingga 1.3">';
+    var y08 = yOf(0.8), y13 = yOf(1.3), y15 = yOf(1.5);
+    s += '<rect x="' + kiri + '" y="' + fmt1(y13) + '" width="' + plotW + '" height="' + fmt1(y08 - y13) + '" style="fill:var(--berjaya);opacity:.14" data-tip="Zon optimum: ACWR 0.8\u20131.3"/>';
+    s += '<line x1="' + kiri + '" y1="' + fmt1(y13) + '" x2="' + (W - kanan) + '" y2="' + fmt1(y13) + '" style="stroke:var(--berjaya);stroke-width:1;stroke-dasharray:3 3"/>';
+    s += '<line x1="' + kiri + '" y1="' + fmt1(y08) + '" x2="' + (W - kanan) + '" y2="' + fmt1(y08) + '" style="stroke:var(--berjaya);stroke-width:1;stroke-dasharray:3 3"/>';
+    s += '<line x1="' + kiri + '" y1="' + fmt1(y15) + '" x2="' + (W - kanan) + '" y2="' + fmt1(y15) + '" style="stroke:var(--bahaya);stroke-width:1;stroke-dasharray:4 3"/>';
+    s += '<line x1="' + kiri + '" y1="' + (atas + plotH) + '" x2="' + (W - kanan) + '" y2="' + (atas + plotH) + '" style="stroke:var(--sempadan);stroke-width:1"/>';
+    [[2.0, "2.0"], [1.5, "1.5"], [1.3, "1.3"], [0.8, "0.8"], [0, "0"]].forEach(function (t) {
+      s += '<text x="' + (kiri - 4) + '" y="' + fmt1(yOf(t[0]) + 3) + '" font-size="8.5" text-anchor="end" style="fill:var(--redup)">' + t[1] + '</text>';
+    });
+    if (n > 1) {
+      var im = Math.floor((n - 1) / 2);
+      s += '<text x="' + kiri + '" y="' + (H - 10) + '" font-size="9" style="fill:var(--redup)">' + ddmm(siri[0].tarikh) + '</text>';
+      s += '<text x="' + fmt1(xOf(im)) + '" y="' + (H - 10) + '" font-size="9" text-anchor="middle" style="fill:var(--redup)">' + ddmm(siri[im].tarikh) + '</text>';
+      s += '<text x="' + (W - kanan) + '" y="' + (H - 10) + '" font-size="9" text-anchor="end" style="fill:var(--redup)">' + ddmm(siri[n - 1].tarikh) + '</text>';
+    }
+    var seg = [], segs = [];
+    siri.forEach(function (p, i) {
+      if (p.acwr === null) {
+        if (seg.length) { segs.push(seg); seg = []; }
+      } else {
+        seg.push(fmt1(xOf(i)) + "," + fmt1(yOf(p.acwr)));
+      }
+    });
+    if (seg.length) segs.push(seg);
+    segs.forEach(function (sg) {
+      if (sg.length > 1) s += '<polyline points="' + sg.join(" ") + '" style="fill:none;stroke:var(--utama);stroke-width:2;stroke-linejoin:round;stroke-linecap:round"/>';
+    });
+    var terakhir = -1;
+    siri.forEach(function (p, i) { if (p.acwr !== null) terakhir = i; });
+    var adaTitik = false;
+    siri.forEach(function (p, i) {
+      if (p.acwr === null) return;
+      adaTitik = true;
+      var r = i === terakhir ? 3.4 : 1.8;
+      var tip = formatTarikh(p.tarikh) + ": ACWR " + num(p.acwr, 2) + " (" + p.status + ")";
+      s += '<circle cx="' + fmt1(xOf(i)) + '" cy="' + fmt1(yOf(p.acwr)) + '" r="' + r + '" style="fill:var(--utama)' + (i === terakhir ? ";stroke:var(--sel);stroke-width:1.5" : "") + '" data-tip="' + esc(tip) + '"/>';
+    });
+    if (!adaTitik) {
+      s += '<text x="' + fmt1(kiri + plotW / 2) + '" y="' + fmt1(atas + plotH / 2) + '" font-size="10" text-anchor="middle" style="fill:var(--redup)">Belum cukup data (perlu 14 hari dengan log)</text>';
+    }
+    s += '</svg>';
+    return s;
+  }
+
+  function svgKalendar(kalendar) {
+    var selW = 38, selH = 30, gap = 4, x0 = 14, y0 = 22;
+    var W = x0 + 7 * selW + 6 * gap + 8;
+    var H = y0 + 4 * selH + 3 * gap + 8;
+    var hariLbl = ["I", "S", "R", "K", "J", "S", "A"];
+    var s = '<svg class="graf" data-graf="konsistensi-4-minggu" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Kalendar konsistensi 4 minggu, 7 lajur x 4 baris">';
+    hariLbl.forEach(function (l, c) {
+      var cx = x0 + c * (selW + gap) + selW / 2;
+      s += '<text x="' + fmt1(cx) + '" y="14" font-size="9" text-anchor="middle" style="fill:var(--redup)">' + l + '</text>';
+    });
+    kalendar.forEach(function (baris, r) {
+      baris.hari.forEach(function (h, c) {
+        var x = x0 + c * (selW + gap), y = y0 + r * (selH + gap);
+        var gaya = h.akanDatang ? "fill:var(--bg);stroke:var(--sempadan);stroke-opacity:.5" : h.beban > 0 ? "fill:var(--utama);stroke:var(--utama)" : "fill:var(--sel2);stroke:var(--sempadan)";
+        var tip = h.akanDatang ? formatTarikh(h.tarikh) + ": akan datang" : formatTarikh(h.tarikh) + ": " + (h.beban > 0 ? num(h.beban, 0) + " AU" : "tiada log");
+        s += '<rect x="' + x + '" y="' + y + '" width="' + selW + '" height="' + selH + '" rx="5" style="' + gaya + ';stroke-width:1" data-tip="' + esc(tip) + '"/>';
+        if (h.beban > 0 && !h.akanDatang) {
+          s += '<text x="' + fmt1(x + selW / 2) + '" y="' + fmt1(y + selH / 2 + 3.5) + '" font-size="9" text-anchor="middle" style="fill:var(--utama-teks)">' + num(h.beban, 0) + '</text>';
+        }
+      });
+    });
+    s += '</svg>';
+    return s;
+  }
+
+  function kadKpi(label, nilai, nota) {
+    return '<div class="kpi"><div class="kpi-lbl">' + esc(label) + '</div><div class="kpi-nilai">' + nilai + '</div><div class="kpi-nota">' + nota + '</div></div>';
+  }
+
+  function htmlKemajuan() {
+    var d = state.data || {};
+    var K = kiraKemajuan(d.log, d.sesi, hariIniISO());
+    var kelasAcwr = K.acwrStatus === "Optimum" ? "lencana-berjaya" : K.acwrStatus === "Risiko tinggi" ? "lencana-bahaya" : K.acwrStatus === "Tiada data" ? "" : "lencana-amaran";
+    var h = sepanduk();
+    h += '<section class="panel"><h2>Kemajuan latihan</h2>' +
+      '<div class="kpi-grid">' +
+      kadKpi("ACWR", K.acwr === null ? "—" : num(K.acwr, 2), '<span class="lencana ' + kelasAcwr + '">' + esc(K.acwrStatus) + '</span>') +
+      kadKpi("Beban 7 hari", num(K.beban7, 0) + " AU", "7 hari terakhir") +
+      kadKpi("Sesi minggu ini", String(K.sesiMingguIni), "Isnin–Ahad") +
+      kadKpi("Pematuhan", K.pematuhan === null ? "—" : K.pematuhan + "%", K.dirancang > 0 ? K.dilaksana + "/" + K.dirancang + " sesi dirancang" : "Tiada sesi dirancang") +
+      kadKpi("Hari aktif 4 minggu", String(K.hariAktif4), "daripada 28 hari") +
+      '</div>' +
+      '<p class="ringkasan-kemajuan">' + esc(K.ringkasan) + '</p></section>';
+    h += '<section class="panel"><h2>Beban mingguan (8 minggu)</h2>' +
+      svgBebanMingguan(K.mingguan) +
+      '<p class="kecil">Jumlah beban sRPE (tempoh × RPE) setiap minggu, Isnin–Ahad. Hover pada bar untuk butiran.</p></section>';
+    h += '<section class="panel"><h2>ACWR 28 hari</h2>' +
+      svgAcwr(K.siri) +
+      '<p class="kecil">Nisbah beban 7 hari terakhir kepada purata mingguan 28 hari. Jalur hijau ialah zon optimum (0.8–1.3); garis merah 1.5 ialah ambang risiko tinggi.</p></section>';
+    h += '<section class="panel"><h2>Konsistensi 4 minggu</h2>' +
+      svgKalendar(K.kalendar) +
+      '<p class="kecil graf-legenda"><span class="petak aktif"></span> Hari aktif <span class="petak"></span> Tiada log <span class="kecil">· Isnin–Ahad, 4 minggu termasuk minggu ini</span></p></section>';
     return h;
   }
 
@@ -876,6 +1172,31 @@
     }
     if (t.id === "log-tempoh" || t.id === "log-rpe") kemasKiniBeban();
   });
+
+  /* ---------- tooltip graf Kemajuan ---------- */
+  function sorokTip() { var t = el("graf-tip"); if (t) t.hidden = true; }
+  function letakTip(e) {
+    var t = el("graf-tip");
+    if (!t) return;
+    var sasaran = e.target && e.target.closest ? e.target.closest("[data-tip]") : null;
+    if (!sasaran) { t.hidden = true; return; }
+    t.textContent = sasaran.getAttribute("data-tip") || "";
+    t.hidden = false;
+    var x = (e.clientX || 0) + 12, y = (e.clientY || 0) + 12;
+    var w = t.offsetWidth, ht = t.offsetHeight;
+    var vw = window.innerWidth || 360, vh = window.innerHeight || 640;
+    if (x + w > vw - 6) x = Math.max(6, vw - w - 6);
+    if (y + ht > vh - 6) y = Math.max(6, y - ht - 24);
+    t.style.left = x + "px";
+    t.style.top = y + "px";
+  }
+  document.addEventListener("mouseover", letakTip);
+  document.addEventListener("mousemove", letakTip);
+  document.addEventListener("mouseout", function (e) {
+    var sasaran = e.target && e.target.closest ? e.target.closest("[data-tip]") : null;
+    if (sasaran) sorokTip();
+  });
+  document.addEventListener("click", sorokTip, true);
 
   function refreshKiraan() {
     if (!state.form) return;

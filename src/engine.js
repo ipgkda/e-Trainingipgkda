@@ -1439,9 +1439,259 @@
     });
   }
 
+
+  /* =====================================================================
+     ANALITIK KEMAJUAN ATLET (v1.5.0)
+     ===================================================================== */
+  function tarikhSah_(iso) { return isValidISO(iso); }
+
+  function isninMinggu_(iso) {
+    var d = new Date(iso + "T00:00:00Z");
+    var dow = d.getUTCDay();
+    var undur = dow === 0 ? 6 : dow - 1;
+    return addDays(iso, -undur);
+  }
+
+  function petaBeban_(log, athleteId) {
+    var peta = {}, kira = {};
+    (Array.isArray(log) ? log : []).forEach(function (e) {
+      if (!e || !isValidISO(e.date)) return;
+      if (athleteId !== undefined && athleteId !== null && String(e.athleteId) !== String(athleteId)) return;
+      peta[e.date] = (peta[e.date] || 0) + sessionLoad(e);
+      kira[e.date] = (kira[e.date] || 0) + 1;
+    });
+    return { beban: peta, kira: kira };
+  }
+
+  function statusAcwr_(acwr, cukup) {
+    if (acwr === null || acwr === undefined || !cukup) return "Tiada data";
+    if (acwr < 0.8) return "Kurang beban";
+    if (acwr <= 1.3) return "Optimum";
+    if (acwr <= 1.5) return "Waspada";
+    return "Risiko tinggi";
+  }
+
+  function computeWeeklyLoads(log, athleteId, todayISOArg, weeksArg) {
+    var today = isValidISO(todayISOArg) ? todayISOArg : todayISO();
+    var weeks = Math.round(Number(weeksArg) || 8);
+    if (!(weeks >= 1)) weeks = 8;
+    if (weeks > 52) weeks = 52;
+    var pb = petaBeban_(log, athleteId);
+    var mula = addDays(isninMinggu_(today), -(weeks - 1) * 7);
+    var keluar = [];
+    for (var i = 0; i < weeks; i++) {
+      var ws = addDays(mula, i * 7), we = addDays(ws, 6);
+      var load = 0, sesi = 0, hari = 0;
+      for (var o = 0; o < 7; o++) {
+        var d = addDays(ws, o);
+        load += pb.beban[d] || 0;
+        if (pb.kira[d]) { sesi += pb.kira[d]; hari++; }
+      }
+      keluar.push({ weekStart: ws, weekEnd: we, load: round(load, 1), sessions: sesi, daysActive: hari });
+    }
+    return { weeks: keluar };
+  }
+
+  function computeAcwrSeries(log, athleteId, todayISOArg, daysArg) {
+    var today = isValidISO(todayISOArg) ? todayISOArg : todayISO();
+    var days = Math.round(Number(daysArg) || 56);
+    if (days < 28) days = 28;
+    if (days > 180) days = 180;
+    var pb = petaBeban_(log, athleteId);
+    var harian = {};
+    var d0 = addDays(today, -(days - 1) - 27);
+    for (var x = 0; x <= days + 27; x++) {
+      var dd = addDays(d0, x);
+      harian[dd] = pb.beban[dd] || 0;
+    }
+    var keluar = [];
+    for (var i = days - 1; i >= 0; i--) {
+      var date = addDays(today, -i);
+      var akut = 0, kronik = 0, hariData = 0;
+      for (var o = 0; o < 28; o++) {
+        var d = addDays(date, -o);
+        var l = harian[d] || 0;
+        kronik += l;
+        if (o < 7) akut += l;
+        if (l > 0) hariData++;
+      }
+      var kronikMingguan = kronik / 4;
+      var cukup = hariData >= 14;
+      var acwr = (kronikMingguan > 0 && cukup) ? round(akut / kronikMingguan, 2) : null;
+      keluar.push({
+        date: date, acute: round(akut, 1), chronicWeekly: round(kronikMingguan, 1),
+        acwr: acwr, status: statusAcwr_(acwr, cukup), daysWithData: hariData
+      });
+    }
+    return { series: keluar };
+  }
+
+  function computeMonotonyStrain(log, athleteId, todayISOArg, weeksArg) {
+    var wl = computeWeeklyLoads(log, athleteId, todayISOArg, weeksArg);
+    var pb = petaBeban_(log, athleteId);
+    var keluar = wl.weeks.map(function (w) {
+      var harian = [], jumlah = 0;
+      for (var o = 0; o < 7; o++) {
+        var l = pb.beban[addDays(w.weekStart, o)] || 0;
+        harian.push(l);
+        jumlah += l;
+      }
+      var min = jumlah / 7;
+      var varian = 0;
+      harian.forEach(function (v) { varian += Math.pow(v - min, 2); });
+      var sd = Math.sqrt(varian / 7);
+      var monotoni = sd > 0 ? round(min / sd, 2) : null;
+      return {
+        weekStart: w.weekStart, weeklyLoad: round(jumlah, 1),
+        monotony: monotoni, strain: monotoni === null ? null : round(jumlah * monotoni, 1)
+      };
+    });
+    return { weeks: keluar };
+  }
+
+  function computeCompliance(sesiPelan, log, athleteId, todayISOArg) {
+    var today = isValidISO(todayISOArg) ? todayISOArg : todayISO();
+    var pelan = (Array.isArray(sesiPelan) ? sesiPelan : []).filter(function (s) {
+      return s && isValidISO(s.tarikh) && s.tarikh <= today;
+    }).slice();
+    pelan.sort(function (a, b) { return a.tarikh < b.tarikh ? -1 : a.tarikh > b.tarikh ? 1 : 0; });
+    var tarikhLog = {};
+    (Array.isArray(log) ? log : []).forEach(function (e) {
+      if (!e || !isValidISO(e.date) || e.date > today) return;
+      if (athleteId !== undefined && athleteId !== null && String(e.athleteId) !== String(athleteId)) return;
+      tarikhLog[e.date] = (tarikhLog[e.date] || 0) + 1;
+    });
+    var tarikhPelan = {};
+    var senarai = pelan.map(function (s) {
+      tarikhPelan[s.tarikh] = true;
+      return { tarikh: s.tarikh, tajuk: s.tajuk || s.title || "", ada: !!tarikhLog[s.tarikh] };
+    });
+    var dilaksana = senarai.filter(function (x) { return x.ada; }).length;
+    var dirancang = senarai.length;
+    var lebih = 0;
+    Object.keys(tarikhLog).forEach(function (d) { if (!tarikhPelan[d]) lebih++; });
+    return {
+      dirancang: dirancang, dilaksana: dilaksana, lebih: lebih,
+      pct: dirancang > 0 ? round((dilaksana / dirancang) * 100, 1) : null,
+      senarai: senarai
+    };
+  }
+
+  function computeConsistency(log, athleteId, todayISOArg, weeksArg) {
+    var wl = computeWeeklyLoads(log, athleteId, todayISOArg, weeksArg);
+    var pb = petaBeban_(log, athleteId);
+    var sesi = 0, hariAktif = 0;
+    var minggu = wl.weeks.map(function (w) {
+      sesi += w.sessions;
+      hariAktif += w.daysActive;
+      return { weekStart: w.weekStart, sesi: w.sessions, hariAktif: w.daysActive };
+    });
+    var n = wl.weeks.length || 1;
+    return { sesi: sesi, hariAktif: hariAktif, purataSesiMinggu: round(sesi / n, 1), weeks: minggu };
+  }
+
+  function computePerformanceTrend(ujian) {
+    var senarai = (Array.isArray(ujian) ? ujian : []).filter(function (u) {
+      return u && isValidISO(u.tarikh);
+    }).map(function (u) {
+      var masa = u.masa;
+      var masaSaat = null;
+      if (typeof masa === "number" && isFinite(masa)) masaSaat = masa;
+      else if (typeof masa === "string") {
+        var t = masa.trim();
+        if (t.indexOf(":") >= 0) { var p = parseTime(t); if (p !== null && isFinite(p)) masaSaat = p; }
+        else if (t !== "" && isFinite(Number(t))) masaSaat = Number(t);
+      }
+      var jarak = Number(u.jarakKm);
+      if (!(jarak > 0)) jarak = 0;
+      var vdot = null;
+      if (jarak >= 1.5 && masaSaat > 0) {
+        try { var v = vdotFromPerformance(jarak, masaSaat); if (isFinite(v)) vdot = round(v, 1); } catch (e) { vdot = null; }
+      }
+      var teks;
+      if (masaSaat === null) teks = String(masa === undefined || masa === null ? "" : masa);
+      else if (jarak > 0) teks = masaSaat < 60 ? (Math.round(masaSaat * 100) / 100).toFixed(2) + " s" : formatTime(masaSaat);
+      else teks = String(masa);
+      return {
+        tarikh: u.tarikh, acara: String(u.acara || ""), jarakKm: jarak,
+        masaTeks: teks,
+        masaSaat: masaSaat !== null ? round(masaSaat, 2) : null, vdot: vdot
+      };
+    }).sort(function (a, b) { return a.tarikh < b.tarikh ? -1 : a.tarikh > b.tarikh ? 1 : 0; });
+    return { senarai: senarai };
+  }
+
+  function buildAnalisisPrompt(data) {
+    var d = data && typeof data === "object" ? data : {};
+    var a = d.atlet && typeof d.atlet === "object" ? d.atlet : {};
+    var ant = a.antropometri && typeof a.antropometri === "object" ? a.antropometri : {};
+    var acwr = d.acwr || {};
+    var baris = [];
+    baris.push("Anda seorang jurulatih sains sukan (strength & conditioning) untuk atlet olahraga IPG Kampus Darulaman, Malaysia.");
+    baris.push("Analisis data atlet di bawah dan beri cadangan penambahbaikan dalam Bahasa Melayu Malaysia yang ringkas dan praktikal.");
+    baris.push("");
+    baris.push("== PROFIL ATLET ==");
+    baris.push("Nama: " + (a.nama || "(tiada)") + " (" + (a.bib || "-") + ")");
+    baris.push("Jantina: " + (a.jantina || "-") + " · Umur: " + (a.umur === undefined || a.umur === null || a.umur === "" ? "-" : a.umur + " tahun"));
+    baris.push("Acara: " + (a.acara || "-"));
+    var antTeks = [];
+    if (ant.tinggiBerdiriCm !== undefined && ant.tinggiBerdiriCm !== "") antTeks.push("tinggi " + ant.tinggiBerdiriCm + " cm");
+    if (ant.beratKg !== undefined && ant.beratKg !== "") antTeks.push("berat " + ant.beratKg + " kg");
+    if (ant.bmi !== undefined && ant.bmi !== "") antTeks.push("BMI " + ant.bmi);
+    if (ant.phvTahun !== undefined && ant.phvTahun !== "") antTeks.push("PHV " + ant.phvTahun + " tahun");
+    baris.push("Antropometri: " + (antTeks.length ? antTeks.join(", ") : "Belum direkod"));
+    baris.push("");
+    baris.push("== BEBAN & ACWR (tarikh rujukan " + (d.tarikh || "") + ") ==");
+    baris.push("ACWR: " + (acwr.acwr === null || acwr.acwr === undefined ? "Tiada data" : acwr.acwr + " (" + (acwr.status || "-") + ")") +
+      " · Beban akut 7 hari: " + (acwr.acuteLoad === undefined ? "-" : acwr.acuteLoad) + " AU" +
+      " · Kronik mingguan: " + (acwr.chronicWeeklyLoad === undefined ? "-" : acwr.chronicWeeklyLoad) + " AU" +
+      " · Hari ada data: " + (acwr.daysWithData === undefined ? "-" : acwr.daysWithData));
+    baris.push("Zon: <0.8 Kurang beban · 0.8-1.3 Optimum · 1.3-1.5 Waspada · >1.5 Risiko tinggi");
+    if (Array.isArray(d.mingguan) && d.mingguan.length) {
+      baris.push("Beban mingguan (Isnin-Ahad): " + d.mingguan.map(function (w) {
+        return w.weekStart + ": " + w.load + " AU (" + w.sessions + " sesi, " + w.daysActive + " hari)";
+      }).join(" | "));
+    }
+    if (Array.isArray(d.monotoni) && d.monotoni.length) {
+      baris.push("Monotoni & strain: " + d.monotoni.map(function (w) {
+        return w.weekStart + ": monotoni " + (w.monotony === null ? "-" : w.monotony) + ", strain " + (w.strain === null ? "-" : w.strain);
+      }).join(" | "));
+    }
+    if (d.pematuhan && typeof d.pematuhan === "object") {
+      baris.push("Pematuhan pelan: " + (d.pematuhan.dilaksana || 0) + "/" + (d.pematuhan.dirancang || 0) +
+        " sesi" + (d.pematuhan.pct === null || d.pematuhan.pct === undefined ? "" : " (" + d.pematuhan.pct + "%)"));
+    }
+    if (d.konsistensi && typeof d.konsistensi === "object") {
+      baris.push("Konsistensi: " + (d.konsistensi.sesi || 0) + " sesi, " + (d.konsistensi.hariAktif || 0) +
+        " hari aktif, purata " + (d.konsistensi.purataSesiMinggu || 0) + " sesi/minggu");
+    }
+    if (Array.isArray(d.prestasi) && d.prestasi.length) {
+      baris.push("Ujian prestasi: " + d.prestasi.map(function (u) {
+        return u.tarikh + " " + (u.acara || "-") + " " + (u.masaTeks || "-") + (u.vdot ? " (VDOT " + u.vdot + ")" : "");
+      }).join(" | "));
+    } else {
+      baris.push("Ujian prestasi: Belum direkod");
+    }
+    baris.push("");
+    baris.push("Jawab dengan format tepat ini (Bahasa Melayu Malaysia, gunakan angka daripada data):");
+    baris.push("1. RINGKASAN (3 ayat maksimum)");
+    baris.push("2. RISIKO KECEDERAAN & BEBAN (1 perenggan, sebut ACWR/monotoni/strain)");
+    baris.push("3. TIGA CADANGAN LATIHAN (setiap satu: tajuk, isipadu/intensiti dalam AU atau % , sebab berasaskan data, tempoh)");
+    baris.push("4. SASARAN PEMANTAUAN 2 MINGGU (2-3 perkara yang jurulatih perlu pantau)");
+    baris.push("5. AMARAN PERUBATAN (bila perlu rujuk doktor/fisioterapi; jangan diagnosis penyakit)");
+    return baris.join("\n");
+  }
+
   var api = {
     version: VERSION,
     KM: KM,
+    computeWeeklyLoads: computeWeeklyLoads,
+    computeAcwrSeries: computeAcwrSeries,
+    computeMonotonyStrain: computeMonotonyStrain,
+    computeCompliance: computeCompliance,
+    computeConsistency: computeConsistency,
+    computePerformanceTrend: computePerformanceTrend,
+    buildAnalisisPrompt: buildAnalisisPrompt,
     parseTime: parseTime,
     formatTime: formatTime,
     formatPace: formatPace,

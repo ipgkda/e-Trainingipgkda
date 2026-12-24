@@ -227,6 +227,26 @@ pd = post({ action: "padamPelan", kod, idAtlet: "ATL-DA1114" });
 ok(pd.ok === true && pd.dipadamPelan === 0 && pd.dipadamSesi === 0, "padamPelan kedua tiada kesan");
 ok(post({ action: "padamPelan", kod }).ok === false, "padamPelan perlukan idAtlet");
 
+/* 11. getLog */
+ok(post({ action: "getLog", kod: "SALAH" }).ok === false, "getLog tolak kod salah");
+let gl = post({ action: "getLog", kod });
+ok(gl.ok === true && Array.isArray(gl.log) && gl.log.length === 1, "getLog pulangkan 1 log sedia ada");
+ok(gl.log[0].bebanAU === 420 && gl.log[0].tarikh === "2026-12-24", "getLog baris: bebanAU 420, tarikh 2026-12-24");
+ok(gl.log[0].idLog && gl.log[0].idAtlet === "ATL-DA1114" && gl.log[0].bib === "DA1114" &&
+  String(gl.log[0].nama).includes("Farah") && gl.log[0].jenis === "Lari" &&
+  gl.log[0].tempohMinit === 60 && gl.log[0].rpe === 7 && gl.log[0].catatan === "Tempo 20 min",
+  "getLog medan lengkap");
+const logKedua = post({ action: "simpanLog", kod, idAtlet: "ATL-DA1114", tarikh: "2026-12-20", jenis: "Gym", tempohMinit: 45, rpe: 8, catatan: "Kekuatan" });
+ok(logKedua.ok === true && logKedua.bebanAU === 360, "simpanLog kedua 45×8 = 360 AU");
+gl = post({ action: "getLog", kod });
+ok(gl.ok === true && gl.log.length === 2, "getLog pulangkan 2 log");
+ok(gl.log[0].tarikh === "2026-12-20" && gl.log[1].tarikh === "2026-12-24", "getLog disusun tarikh menaik");
+const logKetiga = post({ action: "simpanLog", kod, idAtlet: "ATL-DA1114", tarikh: "2026-12-24", jenis: "Lari", tempohMinit: 30, rpe: 6, catatan: "Mudah" });
+ok(logKetiga.ok === true, "simpanLog ketiga tarikh sama");
+gl = post({ action: "getLog", kod });
+ok(gl.log.length === 3 && gl.log[0].tarikh === "2026-12-20" && gl.log[1].tarikh === "2026-12-24" && gl.log[2].tarikh === "2026-12-24" &&
+  gl.log[1].idLog <= gl.log[2].idLog, "getLog tie tarikh disusun idLog menaik");
+
 console.log("LULUS: " + lulus + "  GAGAL: " + gagal);
 if (gagal) { senaraiGagal.forEach((g) => console.log("  ✗ " + g)); process.exit(1); }
 console.log("Semua ujian mock Code.gs lulus.");

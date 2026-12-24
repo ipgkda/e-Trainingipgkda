@@ -1,5 +1,5 @@
 /* =====================================================================
-   ui.js — antara muka App e-Training IPGKDA (v1.4.0)
+   ui.js — antara muka App e-Training IPGKDA (v1.5.0)
    Tab: Atlet · Pelan Larian · Pelan Acara · Laras Pelan · Musim · Beban · Data
    Guna window.AthleteEngine (SPEC Seksyen 1 & 4) dan window.SEED_ATHLETES.
    Data: IndexedDB 'latihan-serius' (stor kv + photos) — nama storan dalaman dikekalkan untuk kesinambungan data.
@@ -10,7 +10,7 @@
   "use strict";
 
   /* ---------- Pemalar ---------- */
-  const VERSI_APP = "1.4.2";
+  const VERSI_APP = "1.5.0";
   const DB_NAMA = "latihan-serius";
   const DB_VERSI = 1;
   const STOR_KV = "kv";
@@ -121,6 +121,7 @@
     { id: "pelan", label: "Pelan Larian" },
     { id: "acara", label: "Pelan Acara" },
     { id: "tugasan", label: "Tugasan" },
+    { id: "analisis", label: "Analisis" },
     { id: "laras", label: "Laras Pelan" },
     { id: "musim", label: "Musim" },
     { id: "beban", label: "Beban" },
@@ -652,6 +653,18 @@
       tugasanSibuk: false,
       tugasanTapisan: "semua"
     },
+    analisis: {
+      atletId: "",
+      sumber: "tempatan",
+      logSheet: null,
+      atletSheet: [],
+      status: "",
+      ralat: "",
+      sibuk: false,
+      ai: { kunci: "", url: "https://openrouter.ai/api/v1", model: "deepseek/deepseek-v4.1-flash-1214", sibuk: false, ralat: "", status: "", jawapan: "" }
+    },
+    ujian: [],
+    ujianForm: { tarikh: hariIniISO(), acara: "", jarakKm: "", masa: "" },
     buka: {},
     dialog: null,
     fokusSebelumDialog: null,
@@ -1002,6 +1015,653 @@
     }).then(function () {
       state.sync.sibukHantar = false;
       renderTab();
+    });
+  }
+
+  /* =====================================================================
+     TAB ANALISIS (v1.5.0) — graf interaktif, indikator prestasi & AI
+     ===================================================================== */
+  const AI_URL_LALAI = "https://openrouter.ai/api/v1";
+  const AI_MODEL_LALAI = "deepseek/deepseek-v4.1-flash-1214";
+  const KUNCI_AI_SETTINGS = "ai_settings";
+
+  function bacaAiSettings() {
+    try {
+      const o = JSON.parse(localStorage.getItem(KUNCI_AI_SETTINGS) || "{}");
+      return o && typeof o === "object" ? o : {};
+    } catch (e) { return {}; }
+  }
+
+  function simpanAiSettings() {
+    try {
+      localStorage.setItem(KUNCI_AI_SETTINGS, JSON.stringify({
+        url: state.analisis.ai.url, model: state.analisis.ai.model, kunci: state.analisis.ai.kunci
+      }));
+    } catch (e) { /* localStorage tidak tersedia */ }
+  }
+
+  function enjinAnalitikSedia() {
+    const E = enjin();
+    return !!(E &&
+      typeof E.computeWeeklyLoads === "function" &&
+      typeof E.computeAcwrSeries === "function" &&
+      typeof E.computeMonotonyStrain === "function" &&
+      typeof E.computeCompliance === "function" &&
+      typeof E.computeConsistency === "function" &&
+      typeof E.computePerformanceTrend === "function" &&
+      typeof E.buildAnalisisPrompt === "function");
+  }
+
+  function tambahHari(iso, n) {
+    const d = tarikhISOkeObj(iso);
+    if (!d) return iso;
+    d.setDate(d.getDate() + n);
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+
+  function isninTarikh(iso) {
+    const d = tarikhISOkeObj(iso);
+    if (!d) return iso;
+    const dow = d.getDay();
+    return tambahHari(iso, -(dow === 0 ? 6 : dow - 1));
+  }
+
+  function logAnalitik() {
+    if (state.analisis.sumber === "sheet" && Array.isArray(state.analisis.logSheet)) return state.analisis.logSheet;
+    return state.beban;
+  }
+
+  function senaraiAtletAnalisis() {
+    const asas = state.atlet.slice();
+    const ada = {};
+    asas.forEach(function (a) { ada[String(a.id)] = true; });
+    const tambahan = Array.isArray(state.analisis.atletSheet) ? state.analisis.atletSheet : [];
+    tambahan.forEach(function (a) {
+      if (a && a.idAtlet && !ada[String(a.idAtlet)]) {
+        ada[String(a.idAtlet)] = true;
+        asas.push({ id: String(a.idAtlet), nama: a.nama || String(a.idAtlet), bib: a.bib || "", acara: "", jantina: "", dariSheet: true });
+      }
+    });
+    return asas;
+  }
+
+  function atletAnalitik() {
+    return senaraiAtletAnalisis().find(function (a) { return String(a.id) === String(state.analisis.atletId); }) || null;
+  }
+
+  function idAtletNormal(idAtlet, bib, nama) {
+    const a = state.atlet.find(function (x) {
+      return String(x.id) === String(idAtlet) || (bib && String(x.bib) === String(bib)) || (nama && String(x.nama) === String(nama));
+    });
+    return a ? String(a.id) : String(idAtlet || "");
+  }
+
+  function pelanTempatanAtlet(idAtlet) {
+    const semua = (state.pelanAcara || []).concat(state.pelan || [])
+      .filter(function (p) { return p && String(p.athleteId || "") === String(idAtlet); });
+    return semua.length ? semua[semua.length - 1] : null;
+  }
+
+  function sesiPelanAtlet(idAtlet) {
+    const p = pelanTempatanAtlet(idAtlet);
+    if (!p) return [];
+    const keluar = [];
+    (Array.isArray(p.weeks) ? p.weeks : []).forEach(function (w) {
+      (Array.isArray(w.sessions) ? w.sessions : []).forEach(function (s) {
+        if (s && s.date) keluar.push({ tarikh: String(s.date).slice(0, 10), tajuk: s.title || "" });
+      });
+    });
+    return keluar;
+  }
+
+  function dataUjianAtlet(idAtlet) {
+    const a = state.atlet.find(function (x) { return String(x.id) === String(idAtlet); });
+    const senarai = (state.ujian || []).filter(function (u) { return u && String(u.athleteId || "") === String(idAtlet); });
+    (a && Array.isArray(a.ujian) ? a.ujian : []).forEach(function (u) { senarai.push(u); });
+    return senarai;
+  }
+
+  function angkaBulat(x, d) {
+    const p = Math.pow(10, d === undefined ? 1 : d);
+    return Math.round(Number(x) * p) / p;
+  }
+
+  function kumpulDataAnalisis(idAtlet) {
+    const E = enjin();
+    const today = hariIniISO();
+    const log = logAnalitik();
+    const a = atletAnalitik();
+    const acwr = E.computeACWR(log, idAtlet, today);
+    return {
+      tarikh: today,
+      atlet: a ? {
+        nama: a.nama || "", bib: a.bib || "", jantina: a.jantina || "",
+        umur: a.umur || "", acara: a.acara || "", antropometri: a.antropometri || {}
+      } : { nama: "(tiada)" },
+      acwr: acwr,
+      mingguan: E.computeWeeklyLoads(log, idAtlet, today, 8).weeks,
+      monotoni: E.computeMonotonyStrain(log, idAtlet, today, 8).weeks,
+      pematuhan: E.computeCompliance(sesiPelanAtlet(idAtlet), log, idAtlet, today),
+      konsistensi: E.computeConsistency(log, idAtlet, today, 8),
+      prestasi: E.computePerformanceTrend(dataUjianAtlet(idAtlet)).senarai
+    };
+  }
+
+  /* ---------- Elemen SVG kecil ---------- */
+  function nilaiMaksCantik(v) {
+    if (!(v > 0)) return 1;
+    const p = Math.pow(10, Math.floor(Math.log10(v)));
+    const n = v / p;
+    const m = n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10;
+    return m * p;
+  }
+
+  function labelPendek(n) {
+    const x = Number(n) || 0;
+    if (Math.abs(x) >= 1000) return angkaBulat(x / 1000, 1) + "k";
+    return String(angkaBulat(x, 0));
+  }
+
+  function svgKombo(data, pilihan) {
+    const o = pilihan || {};
+    const senarai = Array.isArray(data) ? data : [];
+    if (!senarai.length) return '<p class="kosong">Tiada data untuk graf ini.</p>';
+    const w = 720, h = o.tinggi || 240, padL = 52, padR = o.adaGaris ? 52 : 18, padT = 16, padB = 42;
+    const iw = w - padL - padR, ih = h - padT - padB;
+    let maksBar = 0, maksGaris = 0;
+    senarai.forEach(function (d) {
+      if (d.bar !== null && d.bar !== undefined) maksBar = Math.max(maksBar, d.bar);
+      if (d.garis !== null && d.garis !== undefined) maksGaris = Math.max(maksGaris, d.garis);
+    });
+    const mb = nilaiMaksCantik(maksBar * 1.05);
+    const mg = nilaiMaksCantik(maksGaris * 1.05);
+    const slot = iw / senarai.length;
+    const lebarBar = Math.min(38, slot * 0.56);
+    let grid = "";
+    for (let i = 0; i <= 4; i++) {
+      const y = padT + ih - (i / 4) * ih;
+      grid += '<line x1="' + padL + '" y1="' + y + '" x2="' + (w - padR) + '" y2="' + y + '" stroke="var(--border)" stroke-dasharray="3 3"/>' +
+        '<text x="' + (padL - 8) + '" y="' + (y + 4) + '" text-anchor="end" fill="var(--muted)" font-size="11">' + labelPendek((mb / 4) * i) + "</text>";
+      if (o.adaGaris) {
+        grid += '<text x="' + (w - padR + 8) + '" y="' + (y + 4) + '" fill="var(--muted)" font-size="11">' + angkaBulat((mg / 4) * i, 1) + "</text>";
+      }
+    }
+    const bar = senarai.map(function (d, i) {
+      const x = padL + i * slot + (slot - lebarBar) / 2;
+      if (d.bar === null || d.bar === undefined) return "";
+      const bh = Math.max(1, (d.bar / mb) * ih);
+      return '<rect data-tip="' + esc(d.tip || d.label || "") + '"' + (d.idAtlet ? ' data-action="pilih-atlet-analisis"' : "") + ' data-pilih-atlet="' + esc(d.idAtlet || "") + '" class="bar-analisis" x="' + angkaBulat(x, 1) + '" y="' + angkaBulat(padT + ih - bh, 1) +
+        '" width="' + angkaBulat(lebarBar, 1) + '" height="' + angkaBulat(bh, 1) + '" rx="4" fill="' + (d.warna || "var(--primary)") + '"/>';
+    }).join("");
+    const titik = [];
+    senarai.forEach(function (d, i) {
+      if (d.garis === null || d.garis === undefined) return;
+      const x = padL + i * slot + slot / 2, y = padT + ih - (d.garis / mg) * ih;
+      titik.push({ x: x, y: y, i: i, d: d });
+    });
+    const garis = titik.length > 1
+      ? '<polyline fill="none" stroke="var(--warning)" stroke-width="2" points="' + titik.map(function (t) { return angkaBulat(t.x, 1) + "," + angkaBulat(t.y, 1); }).join(" ") + '"/>'
+      : "";
+    const bulatan = titik.map(function (t) {
+      return '<circle data-tip="' + esc(t.d.tipGaris || t.d.tip || "") + '" cx="' + angkaBulat(t.x, 1) + '" cy="' + angkaBulat(t.y, 1) + '" r="3.5" fill="var(--warning)"/>';
+    }).join("");
+    const langkau = senarai.length > 10 ? Math.ceil(senarai.length / 7) : 1;
+    const label = senarai.map(function (d, i) {
+      if (i % langkau !== 0 && i !== senarai.length - 1) return "";
+      return '<text x="' + angkaBulat(padL + i * slot + slot / 2, 1) + '" y="' + (h - 22) + '" text-anchor="middle" fill="var(--muted)" font-size="11">' + esc(d.label || "") + "</text>";
+    }).join("");
+    const legenda = (o.labelBar || o.labelGaris)
+      ? '<div class="legenda-graf">' +
+        (o.labelBar ? '<span><i style="background:var(--primary)"></i>' + esc(o.labelBar) + "</span>" : "") +
+        (o.labelGaris ? '<span><i style="background:var(--warning)"></i>' + esc(o.labelGaris) + "</span>" : "") + "</div>"
+      : "";
+    return '<svg viewBox="0 0 ' + w + " " + h + '" class="svg-graf" role="img" aria-label="' + esc(o.label || "graf") + '">' + grid + bar + garis + bulatan + label + "</svg>" + legenda;
+  }
+
+  function svgKalendar(harian, minggu, today) {
+    const sel = 16, jurang = 3, kiri = 46, atas = 18;
+    const w = kiri + minggu * (sel + jurang) + 8, h = atas + 7 * (sel + jurang) + 8;
+    const mula = tambahHari(isninTarikh(today), -(minggu - 1) * 7);
+    const namaHari = ["Is", "Se", "Ra", "Kh", "Ju", "Sa", "Ah"];
+    let isi = "";
+    for (let r = 0; r < 7; r++) {
+      isi += '<text x="' + (kiri - 8) + '" y="' + (atas + r * (sel + jurang) + 12) + '" text-anchor="end" fill="var(--muted)" font-size="10">' + namaHari[r] + "</text>";
+    }
+    let maks = 0;
+    Object.keys(harian).forEach(function (k) { maks = Math.max(maks, harian[k]); });
+    for (let c = 0; c < minggu; c++) {
+      for (let r = 0; r < 7; r++) {
+        const tarikh = tambahHari(mula, c * 7 + r);
+        if (tarikh > today) continue;
+        const v = harian[tarikh] || 0;
+        const nisbah = maks > 0 ? v / maks : 0;
+        const isiWarna = v > 0 ? "color-mix(in srgb, var(--primary) " + Math.round(35 + nisbah * 65) + "%, var(--surface))" : "var(--surface-2)";
+        isi += '<rect data-tip="' + esc(formatTarikh(tarikh, true) + " · " + angkaBulat(v, 0) + " AU") + '" x="' + (kiri + c * (sel + jurang)) +
+          '" y="' + (atas + r * (sel + jurang)) + '" width="' + sel + '" height="' + sel + '" rx="3" fill="' + isiWarna + '" stroke="var(--border)"/>';
+      }
+    }
+    return '<svg viewBox="0 0 ' + w + " " + h + '" class="svg-graf svg-kalendar" role="img" aria-label="kalendar konsistensi">' + isi + "</svg>";
+  }
+
+  function harianDariLog(log, idAtlet) {
+    const peta = {};
+    (Array.isArray(log) ? log : []).forEach(function (e) {
+      if (!e || !e.date) return;
+      if (idAtlet && String(e.athleteId) !== String(idAtlet)) return;
+      peta[e.date] = (peta[e.date] || 0) + (Number(e.durationMin) || 0) * (Number(e.rpe) || 0);
+    });
+    return peta;
+  }
+
+  function kadKpi(label, nilai, nota, kelas) {
+    return '<div class="stat' + (kelas ? " " + kelas : "") + '"><span class="stat-label">' + esc(label) + '</span><span class="stat-nilai">' + esc(nilai) + "</span>" +
+      (nota ? '<span class="stat-nota">' + esc(nota) + "</span>" : "") + "</div>";
+  }
+
+  function htmlGraf(tajuk, id, isi, nota) {
+    return '<section class="panel panel-graf" data-graf="' + esc(id) + '"><h3>' + esc(tajuk) + "</h3>" +
+      (nota ? '<p class="nota-kecil">' + esc(nota) + "</p>" : "") +
+      '<div class="bingkai-graf">' + isi + "</div></section>";
+  }
+
+  /* ---------- Bahagian: satu atlet ---------- */
+  function htmlAnalisisAtlet(a) {
+    const E = enjin();
+    const today = hariIniISO();
+    const log = logAnalitik();
+    const id = a.id;
+    const data = kumpulDataAnalisis(id);
+    const acwr = data.acwr;
+    const minggu = data.mingguan;
+    const mono = data.monotoni;
+    const c = data.pematuhan;
+    const k = data.konsistensi;
+    const pr = data.prestasi;
+    const seri = E.computeAcwrSeries(log, id, today, 84).series.filter(function (x, i) { return i % 3 === 0 || i === 83; });
+    const kpi = '<div class="grid-stat">' +
+      kadKpi("ACWR", acwr.acwr === null ? "Tiada data" : String(acwr.acwr), acwr.status + " · akut " + acwr.acuteLoad + " AU") +
+      kadKpi("Beban 7 hari", angkaBulat(acwr.acuteLoad, 0) + " AU", "Kronik mingguan " + acwr.chronicWeeklyLoad + " AU") +
+      kadKpi("Pematuhan pelan", c.pct === null ? "Tiada pelan" : c.pct + "%", c.dilaksana + "/" + c.dirancang + " sesi") +
+      kadKpi("Sesi 8 minggu", String(k.sesi), k.hariAktif + " hari aktif") +
+      kadKpi("Monotoni (minggu ini)", mono.length && mono[mono.length - 1].monotony !== null ? String(mono[mono.length - 1].monotony) : "Tiada data", "Ideal 0.5-2.0") +
+      kadKpi("Strain (minggu ini)", mono.length && mono[mono.length - 1].strain !== null ? String(mono[mono.length - 1].strain) : "Tiada data", "Beban × monotoni") +
+      "</div>";
+
+    const g1 = svgKombo(minggu.map(function (w) {
+      return { label: formatTarikh(w.weekStart, true), bar: w.load, tip: "Minggu " + formatTarikh(w.weekStart, true) + " · " + w.load + " AU · " + w.sessions + " sesi" };
+    }), { adaGaris: false, labelBar: "Beban mingguan (AU)", label: "beban mingguan" });
+
+    const seriTitik = {};
+    seri.forEach(function (x) { seriTitik[x.date] = x.acwr; });
+    const g2 = svgKombo(seri.map(function (x) {
+      return {
+        label: formatTarikh(x.date, true),
+        garis: x.acwr,
+        tipGaris: formatTarikh(x.date, true) + " · ACWR " + (x.acwr === null ? "Tiada data" : x.acwr) + " (" + x.status + ")"
+      };
+    }), { adaGaris: true, tinggi: 220, labelGaris: "ACWR (7:28 hari)", label: "garis ACWR" });
+
+    const perMinggu = {};
+    (c.senarai || []).forEach(function (s) {
+      const kunci = isninTarikh(s.tarikh);
+      if (!perMinggu[kunci]) perMinggu[kunci] = { dirancang: 0, dilaksana: 0 };
+      perMinggu[kunci].dirancang++;
+      if (s.ada) perMinggu[kunci].dilaksana++;
+    });
+    const mingguPematuhan = Object.keys(perMinggu).sort().slice(-8);
+    const g3 = mingguPematuhan.length
+      ? svgKombo(mingguPematuhan.map(function (m) {
+          const d = perMinggu[m];
+          return { label: formatTarikh(m, true), bar: d.dilaksana, tip: "Minggu " + formatTarikh(m, true) + " · dilaksana " + d.dilaksana + " daripada " + d.dirancang + " sesi", tipGaris: "Dirancang " + d.dirancang };
+        }), { labelBar: "Sesi dilaksana (bar)", label: "pematuhan" })
+      : '<p class="kosong">Tiada sesi pelan setempat untuk atlet ini. Bina pelan di tab Pelan Acara / Larian.</p>';
+
+    const g4 = svgKombo(mono.map(function (m) {
+      return {
+        label: formatTarikh(m.weekStart, true), bar: m.weeklyLoad,
+        garis: m.monotony,
+        tip: "Minggu " + formatTarikh(m.weekStart, true) + " · strain " + (m.strain === null ? "-" : m.strain) + " · beban " + m.weeklyLoad,
+        tipGaris: "Monotoni " + (m.monotony === null ? "-" : m.monotony)
+      };
+    }), { adaGaris: true, tinggi: 220, labelBar: "Beban mingguan (AU)", labelGaris: "Monotoni", label: "monotoni & strain" });
+
+    const g5 = pr.length
+      ? svgKombo(pr.map(function (u) {
+          const nilai = u.vdot !== null ? u.vdot : u.masaSaat;
+          return {
+            label: formatTarikh(u.tarikh, true),
+            bar: nilai,
+            tip: formatTarikh(u.tarikh, true) + " · " + (u.acara || "-") + " · " + (u.masaTeks || "-") + (u.vdot !== null ? " · VDOT " + u.vdot : "")
+          };
+        }), { labelBar: "VDOT / masa ujian", label: "trend prestasi" })
+      : '<p class="kosong">Belum ada ujian prestasi. Tambah melalui borang di atas.</p>';
+
+    const ant = a.antropometri || {};
+    const bmi = angka(ant.bmi);
+    const tinggiCm = angka(ant.tinggiBerdiriCm);
+    const beratKg = angka(ant.beratKg);
+    const phv = angka(ant.phvTahun);
+    let gaugaAnt = '<p class="kosong">Antropometri belum diisi untuk atlet ini.</p>';
+    if (bmi !== null || tinggiCm !== null || beratKg !== null) {
+      const bmiN = bmi === null ? 0 : bmi;
+      const kelasBmi = bmiN < 18.5 ? ["Kurang berat", "var(--warning)"] : bmiN < 25 ? ["Normal", "var(--success)"] : bmiN < 30 ? ["Berlebihan berat", "var(--warning)"] : ["Obes", "var(--danger)"];
+      gaugaAnt = '<div class="antro-baris">' +
+        kadKpi("Tinggi", tinggiCm === null ? "Belum direkod" : tinggiCm + " cm", "") +
+        kadKpi("Berat", beratKg === null ? "Belum direkod" : beratKg + " kg", "") +
+        kadKpi("BMI", bmi === null ? "Belum direkod" : String(bmi), kelasBmi[0]) +
+        kadKpi("PHV", phv === null ? "Belum direkod" : phv + " tahun", "Umur pada puncak") +
+        '</div><div class="bar-bmi"><div class="bar-bmi-isi" style="width:' + Math.min(100, Math.max(2, (bmiN / 35) * 100)) + '%;background:' + kelasBmi[1] + '"></div></div>' +
+        '<p class="nota-kecil">BMI: < 18.5 Kurang berat · 18.5–24.9 Normal · 25–29.9 Berlebihan · ≥30 Obes</p>';
+    }
+
+    const kalendar = svgKalendar(harianDariLog(log, id), 8, today);
+
+    return kpi +
+      htmlGraf("Beban Latihan Mingguan", "beban", g1, "8 minggu terakhir (Isnin–Ahad), jumlah AU = tempoh × RPE.") +
+      htmlGraf("Trend ACWR (7:28 hari)", "acwr", g2, "Zon selamat 0.8–1.3. >1.5 risiko kecederaan tinggi; <0.8 kurang beban.") +
+      htmlGraf("Pematuhan Pelan", "pematuhan", g3, "Sesi pelan yang tarikhnya sudah berlalu vs log sebenar.") +
+      htmlGraf("Monotoni & Strain", "monotoni", g4, "Monotoni tinggi (variasi harian rendah) + strain tinggi = risiko.") +
+      htmlGraf("Trend Prestasi (Ujian)", "prestasi", g5, "Ujian masa disimpan dalam peranti ini (kv ujian).") +
+      htmlGraf("Antropometri", "antro", gaugaAnt) +
+      htmlGraf("Konsistensi Latihan (8 minggu)", "konsistensi", kalendar, "Warna gelap = beban AU tinggi pada hari itu.");
+  }
+
+  /* ---------- Bahagian: semua atlet ---------- */
+  function htmlAnalisisPasukan() {
+    const E = enjin();
+    const today = hariIniISO();
+    const log = logAnalitik();
+    const senaraiAtlet = senaraiAtletAnalisis();
+    const setiap = senaraiAtlet.map(function (a) {
+      return { a: a, acwr: E.computeACWR(log, a.id, today) };
+    });
+    const ada = setiap.filter(function (x) { return x.acwr.acwr !== null; });
+    const purata = ada.length ? angkaBulat(ada.reduce(function (s, x) { return s + x.acwr.acwr; }, 0) / ada.length, 2) : null;
+    const zon = { "Optimum": 0, "Kurang beban": 0, "Waspada": 0, "Risiko tinggi": 0, "Tiada data": 0 };
+    setiap.forEach(function (x) { zon[x.acwr.status] = (zon[x.acwr.status] || 0) + 1; });
+    const log7 = log.filter(function (e) { return e && e.date >= tambahHari(today, -6) && e.date <= today; });
+    const beban7 = log7.reduce(function (s, e) { return s + (Number(e.durationMin) || 0) * (Number(e.rpe) || 0); }, 0);
+    const mingguan = E.computeWeeklyLoads(log, null, today, 8).weeks;
+    const kpi = '<div class="grid-stat">' +
+      kadKpi("Atlet", String(senaraiAtlet.length), (setiap.length - ada.length) + " tanpa data ACWR") +
+      kadKpi("Purata ACWR", purata === null ? "Tiada data" : String(purata), "daripada " + ada.length + " atlet") +
+      kadKpi("Zon Optimum", String(zon["Optimum"] || 0), "Waspada " + (zon["Waspada"] || 0) + " · Risiko " + (zon["Risiko tinggi"] || 0)) +
+      kadKpi("Beban 7 hari", angkaBulat(beban7, 0) + " AU", log7.length + " sesi") +
+      kadKpi("Log tersedia", String(log.length), state.analisis.sumber === "sheet" ? "dari Google Sheet" : "setempat") +
+      "</div>";
+    const warnaZon = { "Optimum": "var(--success)", "Kurang beban": "var(--warning)", "Waspada": "var(--warning)", "Risiko tinggi": "var(--danger)", "Tiada data": "var(--border)" };
+    const senaraiAcwr = setiap.slice().sort(function (x, y) {
+      const ax = x.acwr.acwr === null ? -1 : x.acwr.acwr, ay = y.acwr.acwr === null ? -1 : y.acwr.acwr;
+      return ay - ax;
+    }).map(function (x) {
+      const v = x.acwr.acwr === null ? 0 : Math.min(2, x.acwr.acwr);
+      return { idAtlet: x.a.id, label: (x.a.bib || "").slice(-4), bar: v, warna: warnaZon[x.acwr.status] || "var(--border)", tip: x.a.nama + " · ACWR " + (x.acwr.acwr === null ? "Tiada data" : x.acwr.acwr) + " (" + x.acwr.status + ")" };
+    });
+    const gAcwr = svgKombo(senaraiAcwr, { labelBar: "ACWR setiap atlet (klik bar untuk pilih)", tinggi: 220 });
+    const gPasukan = svgKombo(mingguan.map(function (w) {
+      return { label: formatTarikh(w.weekStart, true), bar: w.load, tip: "Minggu " + formatTarikh(w.weekStart, true) + " · " + w.load + " AU · " + w.sessions + " sesi" };
+    }), { labelBar: "Beban pasukan (AU)", label: "beban pasukan" });
+    const kalendar = svgKalendar(harianDariLog(log, null), 8, today);
+    return kpi +
+      htmlGraf("ACWR Semua Atlet", "acwr-atlet", gAcwr, "Klik bar untuk membuka analisis atlet itu. Merah = risiko tinggi, kuning = waspada/kurang beban.") +
+      htmlGraf("Beban Pasukan Mingguan", "beban-pasukan", gPasukan, "8 minggu terakhir (Isnin–Ahad).") +
+      htmlGraf("Konsistensi Pasukan (8 minggu)", "konsistensi-pasukan", kalendar, "Warna gelap = beban AU tinggi pada hari itu.");
+  }
+
+  /* ---------- Borang ujian prestasi ---------- */
+  function htmlBorangUjian() {
+    const f = state.ujianForm;
+    const a = atletAnalitik();
+    const senarai = (state.ujian || []).filter(function (u) { return !a || String(u.athleteId) === String(a.id); });
+    return '<section class="panel" aria-labelledby="tajuk-ujian">' +
+      '<h2 id="tajuk-ujian">Ujian Prestasi (PB / masa ujian)</h2>' +
+      '<p class="nota-kecil">Rekod ujian masa untuk trend prestasi. Untuk acara larian, isi jarak (km) supaya VDOT dikira; acara padang boleh isi markah sahaja.</p>' +
+      '<form id="borang-ujian" class="borang" novalidate>' +
+      '<div class="grid-2">' +
+      '<div class="medan"><label for="ujian-tarikh">Tarikh</label><input id="ujian-tarikh" type="date" value="' + esc(f.tarikh) + '" data-borang="ujian" data-medan="tarikh"></div>' +
+      '<div class="medan"><label for="ujian-acara">Acara</label><input id="ujian-acara" type="text" maxlength="60" placeholder="cth. 100m / 5K / Lontar Peluru" value="' + esc(f.acara) + '" data-borang="ujian" data-medan="acara"></div>' +
+      '<div class="medan"><label for="ujian-jarak">Jarak (km, pilihan)</label><input id="ujian-jarak" type="number" step="0.1" min="0" placeholder="cth. 5" value="' + esc(f.jarakKm) + '" data-borang="ujian" data-medan="jarakKm"></div>' +
+      '<div class="medan"><label for="ujian-masa">Masa / markah</label><input id="ujian-masa" type="text" placeholder="cth. 12.4 atau 19:57" value="' + esc(f.masa) + '" data-borang="ujian" data-medan="masa"></div>' +
+      '</div>' +
+      '<div class="tindakan"><button type="submit" class="btn btn-primary"' + (a ? "" : " disabled title=\"Pilih atlet di atas dahulu\"") + '>Simpan ujian</button></div>' +
+      '</form>' +
+      (senarai.length
+        ? '<ul class="senarai-ujian">' + senarai.slice().reverse().map(function (u) {
+            return '<li><span><strong>' + esc(formatTarikh(u.tarikh, true)) + "</strong> · " + esc(u.acara || "-") + " · " + esc(u.masa || "-") +
+              (u.jarakKm ? " · " + esc(u.jarakKm) + " km" : "") + "</span>" +
+              '<button type="button" class="btn btn-kecil btn-bahaya" data-action="padam-ujian" data-id="' + esc(u.id) + '">Padam</button></li>';
+          }).join("") + "</ul>"
+        : '<p class="kosong">Belum ada ujian direkod.</p>') +
+      "</section>";
+  }
+
+  /* ---------- Panel AI ---------- */
+  function htmlPanelAi() {
+    const ai = state.analisis.ai;
+    const a = atletAnalitik();
+    const adaKunci = !!String(ai.kunci || "").trim();
+    return '<section class="panel" aria-labelledby="tajuk-ai">' +
+      '<h2 id="tajuk-ai">Analisis AI (DeepSeek melalui OpenRouter)</h2>' +
+      '<p class="nota-kecil">Kunci API disimpan dalam pelayar ini sahaja (localStorage <code>ai_settings</code>) dan hanya dihantar ke endpoint AI di bawah. Apabila "Jana analisis AI" ditekan, data atlet (termasuk nama penuh dan antropometri) dihantar ke AI. Pastikan atlet sudah bersetuju di bawah PDPA 2010.</p>' +
+      '<div class="borang">' +
+      '<div class="medan"><label for="ai-url">Base URL AI</label><input id="ai-url" type="url" spellcheck="false" value="' + esc(ai.url) + '" data-borang="ai" data-medan="url" placeholder="' + esc(AI_URL_LALAI) + '"></div>' +
+      '<div class="medan"><label for="ai-model">Model</label><input id="ai-model" type="text" spellcheck="false" value="' + esc(ai.model) + '" data-borang="ai" data-medan="model" placeholder="' + esc(AI_MODEL_LALAI) + '"></div>' +
+      '<div class="medan"><label for="ai-kunci">Kunci API</label><input id="ai-kunci" type="password" autocomplete="off" spellcheck="false" value="" placeholder="' + (adaKunci ? "Kunci tersimpan — taip untuk ganti" : "Sk-... masukkan kunci API") + '" data-borang="ai" data-medan="kunci"></div>' +
+      '<div class="tindakan"><button type="button" class="btn" data-action="an-simpan-ai">Simpan tetapan AI</button>' +
+      '<button type="button" class="btn btn-primary" data-action="an-jana-ai"' + (ai.sibuk || !a || !adaKunci ? " disabled" : "") + '>' + (ai.sibuk ? "Menunggu jawapan AI…" : "Jana analisis AI") + "</button></div>" +
+      (a ? "" : '<p class="nota-kecil">Pilih atlet di atas untuk analisis AI (bukan mod semua atlet).</p>') +
+      (adaKunci ? "" : '<p class="nota-kecil">Kunci API belum disimpan.</p>') +
+      "</div>" +
+      (ai.status ? '<p class="mesej-berjaya" role="status">' + esc(ai.status) + "</p>" : "") +
+      (ai.ralat ? '<p class="mesej-ralat" role="alert">' + esc(ai.ralat) + "</p>" : "") +
+      (ai.jawapan ? '<div class="ai-jawapan" aria-live="polite">' + esc(ai.jawapan).replace(/\n/g, "<br>") + "</div>" : "") +
+      "</section>";
+  }
+
+  function htmlTabAnalisis() {
+    if (!enjinAnalitikSedia()) {
+      return kotakEnjinBelum("Fungsi analitik kemajuan (computeWeeklyLoads, computeAcwrSeries, computeMonotonyStrain, computeCompliance, computeConsistency, computePerformanceTrend, buildAnalisisPrompt) belum tersedia dalam enjin.");
+    }
+    const a = atletAnalitik();
+    const s = state.analisis;
+    return '<section class="panel" aria-labelledby="tajuk-analisis">' +
+      '<div class="panel-kepala"><h2 id="tajuk-analisis">Analisis Prestasi &amp; Kemajuan Atlet</h2>' +
+      '<div class="tindakan"><button type="button" class="btn" data-action="an-muat-sheet"' + (s.sibuk ? " disabled" : "") + ">" + (s.sibuk ? "Memuat…" : "Muat log dari Sheet") + "</button></div></div>" +
+      '<div class="grid-2">' +
+      '<div class="medan"><label for="an-atlet">Atlet</label><select id="an-atlet" data-borang="analisis" data-medan="atletId">' +
+      '<option value="">Semua atlet (ringkasan pasukan)</option>' +
+      senaraiAtletAnalisis().map(function (x) {
+        return '<option value="' + esc(x.id) + '"' + (String(x.id) === String(s.atletId) ? " selected" : "") + ">" + esc(x.nama || x.id) + (x.bib ? " · " + esc(x.bib) : "") + (x.dariSheet ? " (Sheet)" : "") + "</option>";
+      }).join("") + "</select></div>" +
+      '<div class="medan"><label for="an-sumber">Sumber log</label><select id="an-sumber" data-borang="analisis" data-medan="sumber">' +
+      '<option value="tempatan"' + (s.sumber === "tempatan" ? " selected" : "") + ">Log setempat (peranti ini)</option>" +
+      '<option value="sheet"' + (s.sumber === "sheet" ? " selected" : "") + ">Log Google Sheet" + (s.logSheet ? " (" + s.logSheet.length + ")" : "") + "</option>" +
+      "</select></div></div>" +
+      (s.status ? '<p class="mesej-berjaya" role="status">' + esc(s.status) + "</p>" : "") +
+      (s.ralat ? '<p class="mesej-ralat" role="alert">' + esc(s.ralat) + "</p>" : "") +
+      (s.sumber === "sheet" && !s.logSheet ? '<p class="kotak-amaran">Log Sheet belum dimuatkan. Tekan "Muat log dari Sheet" (perlu kod jemputan di tab Data).</p>' : "") +
+      "</section>" +
+      (a ? htmlAnalisisAtlet(a) : htmlAnalisisPasukan()) +
+      htmlBorangUjian() +
+      htmlPanelAi() +
+      '<div id="an-tip" class="tip-graf" role="tooltip" hidden></div>';
+  }
+
+  /* ---------- Aksi analisis ---------- */
+  function anMuatLogSheet() {
+    if (state.analisis.sibuk) return;
+    const kod = String(state.sync.kod || "").trim();
+    if (!kod) {
+      state.analisis.ralat = "Kod jemputan belum diisi (tab Data).";
+      state.analisis.status = "";
+      renderTab();
+      return;
+    }
+    state.analisis.sibuk = true;
+    state.analisis.ralat = "";
+    state.analisis.status = "Memuat log dari Sheet…";
+    renderTab();
+    panggilAPI({ action: "getLog", kod: kod }).then(function (data) {
+      const baris = Array.isArray(data.log) ? data.log : [];
+      const petaAtlet = {};
+      baris.forEach(function (r) {
+        const kunci = String(r.idAtlet || "");
+        if (kunci && !petaAtlet[kunci]) petaAtlet[kunci] = { idAtlet: kunci, bib: String(r.bib || ""), nama: String(r.nama || "") };
+      });
+      state.analisis.atletSheet = Object.keys(petaAtlet).map(function (k) { return petaAtlet[k]; });
+      state.analisis.logSheet = baris.map(function (r) {
+        return {
+          id: String(r.idLog || ""),
+          athleteId: idAtletNormal(r.idAtlet, r.bib, r.nama),
+          date: String(r.tarikh || "").slice(0, 10),
+          jenis: String(r.jenis || ""),
+          durationMin: Number(r.tempohMinit) || 0,
+          rpe: Number(r.rpe) || 0,
+          catatan: String(r.catatan || "")
+        };
+      }).filter(function (r) { return r.date; });
+      state.analisis.sumber = "sheet";
+      state.analisis.status = "Log Sheet dimuatkan · " + state.analisis.logSheet.length + " sesi";
+      tunjukToast("Log sesi atlet dimuatkan dari Google Sheet.", "berjaya");
+    }).catch(function (e) {
+      state.analisis.ralat = mesejRalat(e);
+      state.analisis.status = "";
+    }).then(function () {
+      state.analisis.sibuk = false;
+      renderTab();
+    });
+  }
+
+  function anSimpanAi() {
+    const ai = state.analisis.ai;
+    const url = String(ai.url || "").trim() || AI_URL_LALAI;
+    if (!/^https?:\/\/\S+$/i.test(url)) {
+      ai.ralat = "Base URL AI tidak sah. Gunakan URL penuh bermula https://";
+      renderTab();
+      return;
+    }
+    ai.url = url;
+    ai.model = String(ai.model || "").trim() || AI_MODEL_LALAI;
+    simpanAiSettings();
+    ai.ralat = "";
+    ai.status = "Tetapan AI disimpan dalam pelayar ini.";
+    tunjukToast("Tetapan AI disimpan.", "berjaya");
+    renderTab();
+  }
+
+  function anJanaAi() {
+    const ai = state.analisis.ai;
+    if (ai.sibuk) return;
+    const a = atletAnalitik();
+    if (!a) {
+      ai.ralat = "Pilih atlet dahulu.";
+      renderTab();
+      return;
+    }
+    const kunci = String(ai.kunci || "").trim();
+    if (!kunci) {
+      ai.ralat = "Masukkan kunci API terlebih dahulu.";
+      renderTab();
+      return;
+    }
+    if (typeof fetch !== "function") {
+      ai.ralat = "Pelayar ini tidak menyokong sambungan rangkaian.";
+      renderTab();
+      return;
+    }
+    const E = enjin();
+    const prompt = E.buildAnalisisPrompt(kumpulDataAnalisis(a.id));
+    const url = String(ai.url || AI_URL_LALAI).replace(/\/+$/, "") + "/chat/completions";
+    const model = String(ai.model || AI_MODEL_LALAI);
+    ai.sibuk = true;
+    ai.ralat = "";
+    ai.jawapan = "";
+    ai.status = "Menghantar kepada AI (" + model + ")…";
+    renderTab();
+    const kawalan = typeof AbortController === "function" ? new AbortController() : null;
+    let timer = kawalan ? setTimeout(function () { try { kawalan.abort(); } catch (e) { /* abaikan */ } }, 90000) : null;
+    const pilihan = {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + kunci,
+        "HTTP-Referer": (typeof location !== "undefined" && location.origin && location.origin !== "null") ? location.origin : "https://ipgkda.github.io",
+        "X-Title": "e-Training IPGKDA"
+      },
+      body: JSON.stringify({
+        model: model,
+        messages: [
+          { role: "system", content: "Anda jurulatih sains sukan (strength & conditioning) untuk atlet olahraga IPG Kampus Darulaman. Jawab dalam Bahasa Melayu Malaysia." },
+          { role: "user", content: prompt }
+        ],
+        temperature: 0.4
+      })
+    };
+    if (kawalan) pilihan.signal = kawalan.signal;
+    function tamat() { if (timer) { clearTimeout(timer); timer = null; } }
+    fetch(url, pilihan).then(function (res) {
+      tamat();
+      return res.text().then(function (teks) {
+        let data = null;
+        try { data = JSON.parse(teks); } catch (e) { data = null; }
+        if (!res.ok) {
+          const mesej = data && data.error && (data.error.message || data.error) ? (data.error.message || data.error) : ("kod " + res.status);
+          throw new Error("AI membalas ralat: " + mesej);
+        }
+        if (!data || !data.choices || !data.choices[0] || !data.choices[0].message || typeof data.choices[0].message.content !== "string") {
+          throw new Error("Balasan AI tidak sah (tiada choices[0].message.content).");
+        }
+        ai.jawapan = data.choices[0].message.content.trim();
+        ai.status = "Analisis AI selesai" + (data.model ? " (" + data.model + ")" : "") + ".";
+      });
+    }).catch(function (e) {
+      tamat();
+      const m = mesejRalat(e);
+      ai.ralat = (e && e.name === "AbortError") ? "Sambungan AI tamat masa (90 saat)." : (/failed to fetch|networkerror/i.test(m) ? "Tidak dapat menghubungi AI. Semak Internet/URL API." : m);
+      ai.status = "";
+    }).then(function () {
+      ai.sibuk = false;
+      renderTab();
+    });
+  }
+
+  function tambahUjian() {
+    const f = state.ujianForm;
+    const a = atletAnalitik();
+    if (!a) {
+      tunjukToast("Pilih atlet dahulu.", "ralat");
+      return;
+    }
+    if (!tarikhISOkeObj(f.tarikh)) {
+      tunjukToast("Tarikh ujian tidak sah.", "ralat");
+      return;
+    }
+    if (!String(f.masa || "").trim()) {
+      tunjukToast("Isi masa atau markah ujian.", "ralat");
+      return;
+    }
+    const rec = {
+      id: "ujian-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+      athleteId: String(a.id), tarikh: f.tarikh, acara: String(f.acara || "").trim(),
+      jarakKm: f.jarakKm === "" ? "" : Number(f.jarakKm), masa: String(f.masa).trim()
+    };
+    state.ujian.push(rec);
+    f.masa = "";
+    denganSibuk(function () {
+      return simpanKv("ujian", state.ujian).then(function (ok) {
+        renderTab();
+        tunjukToast(ok ? "Ujian prestasi disimpan." : "Ujian disimpan dalam memori sahaja (storan gagal).", ok ? "berjaya" : "ralat");
+      });
+    });
+  }
+
+  function padamUjian(id) {
+    state.ujian = state.ujian.filter(function (u) { return u && u.id !== id; });
+    denganSibuk(function () {
+      return simpanKv("ujian", state.ujian).then(function (ok) {
+        renderTab();
+        tunjukToast(ok ? "Ujian dipadam." : "Ujian dipadam dalam memori sahaja.", ok ? "berjaya" : "ralat");
+      });
     });
   }
 
@@ -1377,6 +2037,7 @@
     else if (state.tab === "pelan") html = htmlTabPelan();
     else if (state.tab === "acara") html = htmlTabAcara();
     else if (state.tab === "tugasan") html = htmlTabTugasan();
+    else if (state.tab === "analisis") html = htmlTabAnalisis();
     else if (state.tab === "laras") html = htmlTabLaras();
     else if (state.tab === "musim") html = htmlTabMusim();
     else if (state.tab === "beban") html = htmlTabBeban();
@@ -3444,6 +4105,7 @@
           plans: state.pelan,
           pelanAcara: state.pelanAcara,
           beban: state.beban,
+          ujian: state.ujian,
           meta: state.meta,
           photos: fotoData
         };
@@ -3523,12 +4185,17 @@
       });
       const acaraAsal = Array.isArray(obj.pelanAcara) ? obj.pelanAcara : [];
       const bebanAsal = Array.isArray(obj.beban) ? obj.beban : [];
+      const ujianAsal = Array.isArray(obj.ujian) ? obj.ujian : [];
       const acaraMasuk = acaraAsal.filter(function (p) {
         return p && typeof p === "object" && typeof p.id === "string" && p.id && Array.isArray(p.weeks);
       });
       const bebanMasuk = bebanAsal.filter(function (l) {
         return l && typeof l === "object" && typeof l.id === "string" && l.id &&
           typeof l.athleteId === "string" && l.athleteId && typeof l.date === "string" && l.date;
+      });
+      const ujianMasuk = ujianAsal.filter(function (u) {
+        return u && typeof u === "object" && typeof u.id === "string" && u.id &&
+          typeof u.athleteId === "string" && u.athleteId && typeof u.tarikh === "string" && u.tarikh;
       });
       const fotoMasuk = {};
       if (obj.photos && typeof obj.photos === "object" && !Array.isArray(obj.photos)) {
@@ -3537,7 +4204,7 @@
         });
       }
       const tidakSah = (atletAsal.length - atletMasuk.length) + (pelanAsal.length - pelanMasuk.length) +
-        (acaraAsal.length - acaraMasuk.length) + (bebanAsal.length - bebanMasuk.length);
+        (acaraAsal.length - acaraMasuk.length) + (bebanAsal.length - bebanMasuk.length) + (ujianAsal.length - ujianMasuk.length);
       if (!atletMasuk.length && !pelanMasuk.length && !acaraMasuk.length && !bebanMasuk.length && !Object.keys(fotoMasuk).length) {
         tunjukToast("Tiada data atlet, pelan, pelan acara, log beban atau gambar yang sah dalam fail import.", "ralat");
         return;
@@ -3551,7 +4218,7 @@
         okLabel: "Import & gabung",
         onOk: function () {
           denganSibuk(function () {
-            return laksanaImport(atletMasuk, pelanMasuk, fotoMasuk, acaraMasuk, bebanMasuk);
+            return laksanaImport(atletMasuk, pelanMasuk, fotoMasuk, acaraMasuk, bebanMasuk, ujianMasuk);
           });
         }
       });
@@ -3560,11 +4227,12 @@
     });
   }
 
-  function laksanaImport(atletMasuk, pelanMasuk, fotoMasuk, acaraMasuk, bebanMasuk) {
+  function laksanaImport(atletMasuk, pelanMasuk, fotoMasuk, acaraMasuk, bebanMasuk, ujianMasuk) {
     atletMasuk = Array.isArray(atletMasuk) ? atletMasuk : [];
     pelanMasuk = Array.isArray(pelanMasuk) ? pelanMasuk : [];
     acaraMasuk = Array.isArray(acaraMasuk) ? acaraMasuk : [];
     bebanMasuk = Array.isArray(bebanMasuk) ? bebanMasuk : [];
+    ujianMasuk = Array.isArray(ujianMasuk) ? ujianMasuk : [];
     const petaA = {};
     state.atlet.forEach(function (a) { petaA[a.id] = a; });
     const susunanA = state.atlet.map(function (a) { return a.id; });
@@ -3601,6 +4269,11 @@
     });
     state.beban = susunanBeban.map(function (id) { return petaBeban[id]; }).filter(Boolean);
 
+    const petaUjian = {};
+    state.ujian.forEach(function (u) { if (u && u.id) petaUjian[u.id] = u; });
+    ujianMasuk.forEach(function (u) { petaUjian[u.id] = u; });
+    state.ujian = Object.keys(petaUjian).map(function (k) { return petaUjian[k]; });
+
     const idFoto = Object.keys(fotoMasuk);
     let fotoOk = 0;
     let i = 0;
@@ -3610,7 +4283,8 @@
           simpanKv("athletes", state.atlet),
           simpanKv("plans", state.pelan),
           simpanKv("pelanAcara", state.pelanAcara),
-          simpanKv("beban", state.beban)
+          simpanKv("beban", state.beban),
+          simpanKv("ujian", state.ujian)
         ]).then(function (hasil) {
           state.atletUI = ciptaAtletUI();
           renderTab();
@@ -3916,6 +4590,22 @@
       case "hantar-semula-pelan":
         konfirmHantarSemulaPelan(sasaran.getAttribute("data-idatlet"));
         break;
+      case "an-muat-sheet":
+        anMuatLogSheet();
+        break;
+      case "an-simpan-ai":
+        anSimpanAi();
+        break;
+      case "an-jana-ai":
+        anJanaAi();
+        break;
+      case "padam-ujian":
+        padamUjian(sasaran.getAttribute("data-id"));
+        break;
+      case "pilih-atlet-analisis":
+        state.analisis.atletId = sasaran.getAttribute("data-pilih-atlet") || "";
+        renderTab();
+        break;
       case "simpan-sync":
         simpanTetapanSheet();
         break;
@@ -4038,6 +4728,25 @@
     }
     if (borang === "hantar") {
       if (medan === "idAtlet" && state.sync.hantar) state.sync.hantar.idAtlet = t.value;
+      return;
+    }
+    if (borang === "analisis") {
+      if (medan === "atletId") state.analisis.atletId = t.value;
+      else if (medan === "sumber") {
+        state.analisis.sumber = t.value;
+        if (!atletAnalitik() && state.analisis.atletId) state.analisis.atletId = "";
+      }
+      if (t.tagName === "SELECT") renderTab();
+      return;
+    }
+    if (borang === "ai") {
+      if (medan === "url") state.analisis.ai.url = t.value;
+      else if (medan === "model") state.analisis.ai.model = t.value;
+      else if (medan === "kunci") state.analisis.ai.kunci = t.value;
+      return;
+    }
+    if (borang === "ujian") {
+      state.ujianForm[medan] = t.value;
     }
   }
 
@@ -4154,6 +4863,7 @@
     else if (id === "borang-musim") binaMusim();
     else if (id === "borang-acara") binaPelanAcara();
     else if (id === "borang-beban") denganSibuk(function () { return simpanLogBeban(); });
+    else if (id === "borang-ujian") tambahUjian();
   }
 
   function padaKunci(e) {
@@ -4183,11 +4893,29 @@
     }
   }
 
+  function padaGerakTip(e) {
+    const tip = $id("an-tip");
+    if (!tip) return;
+    const t = e.target && e.target.closest ? e.target.closest("[data-tip]") : null;
+    if (!t) { tip.hidden = true; return; }
+    tip.textContent = t.getAttribute("data-tip") || "";
+    tip.hidden = false;
+    tip.style.left = Math.min(e.clientX + 14, (window.innerWidth || 800) - 240) + "px";
+    tip.style.top = Math.max(e.clientY - 34, 8) + "px";
+  }
+
+  function sembunyiTip() {
+    const tip = $id("an-tip");
+    if (tip) tip.hidden = true;
+  }
+
   function pasangPendengar(akar) {
     akar.addEventListener("click", padaKlik);
     akar.addEventListener("input", padaInput);
     akar.addEventListener("change", padaChange);
     akar.addEventListener("submit", padaSubmit);
+    akar.addEventListener("mousemove", padaGerakTip);
+    akar.addEventListener("mouseleave", sembunyiTip);
     document.addEventListener("keydown", padaKunci);
   }
 
@@ -4201,7 +4929,8 @@
       dbGet(STOR_KV, "pelanAcara"),
       dbGet(STOR_KV, "beban"),
       dbGet(STOR_KV, "meta"),
-      dbSemua(STOR_FOTO)
+      dbSemua(STOR_FOTO),
+      dbGet(STOR_KV, "ujian")
     ]).then(function (hasil) {
       const athletes = hasil[0];
       const plans = hasil[1];
@@ -4209,6 +4938,8 @@
       const bebanLog = hasil[3];
       const meta = hasil[4];
       const photos = hasil[5] || {};
+      const ujian = hasil[6];
+      state.ujian = Array.isArray(ujian) ? ujian : [];
       state.dbOk = true;
       state.dbRalat = "";
       state.pelan = Array.isArray(plans) ? plans : [];
@@ -4247,6 +4978,12 @@
     const s = bacaSettings();
     if (s && typeof s.tab === "string" && SENARAI_TAB.some(function (t) { return t.id === s.tab; })) {
       state.tab = s.tab;
+    }
+    const ai = bacaAiSettings();
+    if (ai && typeof ai === "object") {
+      if (typeof ai.url === "string" && ai.url.trim()) state.analisis.ai.url = ai.url.trim();
+      if (typeof ai.model === "string" && ai.model.trim()) state.analisis.ai.model = ai.model.trim();
+      if (typeof ai.kunci === "string") state.analisis.ai.kunci = ai.kunci;
     }
     if (s && s.sync && typeof s.sync === "object") {
       if (typeof s.sync.apiUrl === "string" && s.sync.apiUrl.trim()) state.sync.apiUrl = s.sync.apiUrl.trim();

@@ -445,3 +445,75 @@ Pemilik: pekerja-integrasi (fail `src/ui.js` dan `src/styles.css` sahaja; JANGAN
 - Repo lama app atlet `ipgkda/latihan-serius-atlet` telah dipadam; repo privat `ipgkda/app-latihan-serius` dibiarkan sebagai salinan sandaran.
 - Nama storan dalaman (IndexedDB `latihan-serius`, localStorage `settings`/`ls_*`) dikekalkan supaya data sedia ada dalam pelayar tidak hilang.
 - Versi: app jurulatih `VERSI_APP = "1.4.0"`, `Code.gs` `VERSI = '1.3.0'`, app atlet `v1.3.0`.
+
+---
+## v1.5.0 (label 2026.12.24-8) — TAB ANALISIS: graf interaktif, indikator prestasi & AI (DeepSeek/OpenRouter)
+
+### Keputusan Bos (tick)
+1. Paparan: **kedua-dua app** — app jurulatih (tab baharu **Analisis**) + app atlet (sub tab **Kemajuan**, graf sendiri).
+2. Metrik (semua A–F): (A) beban mingguan & ACWR 7:28 + zon risiko; (B) pematuhan pelan (dirancang vs log);
+   (C) monotoni & strain (sRPE); (D) trend prestasi (ujian masa/PB → VDOT); (E) antropometri (berat/BMI/PHV);
+   (F) konsistensi (bilangan sesi & hari aktif seminggu).
+3. AI: **panggil API terus dari app** (tiada mod salin prompt).
+4. Provider: **OpenRouter** `https://openrouter.ai/api/v1` (CORS `*` disahkan). Model lalai: `deepseek/deepseek-v4.1-flash-1214`
+   (id `-free` tiada dalam senarai OpenRouter; medan model boleh diedit dalam app).
+5. Data dihantar ke AI: **nama penuh + semua data** (pilihan Bos; app mesti papar nota PDPA sebelum hantar).
+
+### Prinsip sains sukan (WAJIB)
+- Risiko beban = ACWR akut (7 hari) : kronik mingguan (28 hari ÷ 4). Zon: <0.8 Kurang beban; 0.8–1.3 Optimum;
+  1.3–1.5 Waspada; >1.5 Risiko tinggi; kurang 14 hari data = "Tiada data".
+- **Ganti** risiko "peratus beban kumpulan" (≥20% = TINGGI) dalam tab Atlet kepada status ACWR.
+- PB kosong dilabel "Belum direkod"; tiada sifar palsu.
+- Kadar pematuhan hanya kira sesi pelan yang tarikhnya ≤ hari ini.
+- Tiada status sambungan palsu; ralat API dipaparkan sebenar.
+- Kunci API: disimpan dalam localStorage pelayar SAHAJA (`ai_settings`), tidak pernah dipaparkan semula, tidak dihantar ke mana-mana selain endpoint AI.
+
+### Kontrak enjin baharu (src/engine.js, tulen, dual export window.AthleteEngine + module.exports)
+Semua fungsi terima log bentuk sama seperti `computeACWR` (entries `{athleteId, date, durationMin, rpe, ...}`).
+1. `computeWeeklyLoads(log, athleteId, todayISO, weeks=8)` → `{ weeks:[{weekStart, weekEnd, load, sessions, daysActive}] }`
+   — minggu Isnin–Ahad; weeks terakhir di hujung; `load = round(sum(durationMin*rpe),1)`.
+2. `computeAcwrSeries(log, athleteId, todayISO, days=56)` → `{ series:[{date, acute, chronicWeekly, acwr, status}] }`
+   — satu titik sehari (hari terakhir = todayISO); acwr null bila chronicWeekly = 0 atau <14 hari data.
+3. `computeMonotonyStrain(log, athleteId, todayISO, weeks=8)` → `{ weeks:[{weekStart, weeklyLoad, monotony, strain}] }`
+   — monotoni Foster = purata beban harian 7 hari ÷ sisihan piawai populasi beban harian (null jika SD=0);
+   strain = weeklyLoad × monotony (null jika monotony null).
+4. `computeCompliance(sesiPelan, log, athleteId, todayISO)` → `{ dirancang, dilaksana, lebih, pct, senarai:[{tarikh, tajuk, ada}] }`
+   — sesi pelan dengan `tarikh` ≤ todayISO dikira "dirancang"; "dilaksana" = tarikh itu ada ≥1 log atlet; `lebih` = log pada tarikh tanpa sesi pelan.
+5. `computeConsistency(log, athleteId, todayISO, weeks=8)` → `{ sesi, hariAktif, purataSesiMinggu, weeks:[{weekStart, sesi, hariAktif}] }`.
+6. `computePerformanceTrend(ujian)` → `{ senarai:[{tarikh, acara, jarakKm, masaTeks, masaSaat, vdot}] }`
+   — input `[{tarikh, acara, jarakKm, masa}]`; masa boleh "12.4" (saat) atau "4:05" (mm:ss); `masaTeks` <60 s = "12.40 s" (jarak > 0), >=60 s = mm:ss, jarak 0 = teks asal; vdot hanya jika jarakKm >= 1.5 (VDOT tidak sah untuk pecut).
+7. `buildAnalisisPrompt(data)` → rentetan prompt BM Malaysia untuk AI (nama penuh, bib, acara, ACWR, beban mingguan,
+   pematuhan, monotoni/strain, prestasi, antropometri). Mesti meminta jawapan berstruktur: Ringkasan · Risiko kecederaan ·
+   3 cadangan latihan (dengan alasan & angka) · pemantauan 2 minggu · amaran perubatan. Maksimum ~40 baris data.
+8. `analisisPlaceholder` tidak perlu.
+
+### API Google Sheets baharu (gas/Code.gs)
+- `getLog` : `{action:'getLog', kod}` → `{ok:true, log:[{idLog,idAtlet,bib,nama,tarikh,jenis,tempohMinit,rpe,bebanAU,catatan}]}` disusun tarikh menaik.
+  Wajib `kod`. Digunakan tab Analisis (app jurulatih) untuk memuat log semua atlet dari Sheet.
+- `getTugasan` kekal. `getAtlet` kekal (app atlet guna `log` sedia ada).
+
+### UI app jurulatih — tab **Analisis** (`data-tab="analisis"`, selepas Tugasan)
+- Pemilih atlet (Semua atlet = ringkasan pasukan / seorang atlet) + butang "Muat log dari Sheet" (getLog) + "Guna log setempat".
+- Kad KPI: ACWR (nilai + zon), Beban 7 hari (AU), Pematuhan (%), Sesi minggu ini, Monotoni, Strain, Hari aktif.
+- Graf SVG interaktif (tiada pustaka luar, tiada CDN; tooltip pada hover; klik bar/titik memilih atlet):
+  G1 beban mingguan 8 minggu (bar) + garis ACWR; G2 pematuhan per minggu (dirancang vs dilaksana);
+  G3 monotoni & strain (garis); G4 trend prestasi ujian (ujian disimpan dalam kv `ujian`, borang tambah: tarikh, acara, jarakKm, masa);
+  G5 antropometri pasukan (BMI/PHV setiap atlet, bar menegak); G6 kalendar konsistensi 8 minggu (grid hari aktif).
+- Panel AI: medan kunci API (type=password), base URL (lalai https://openrouter.ai/api/v1), model (lalai deepseek/deepseek-v4.1-flash-1214),
+  butang Simpan (localStorage `ai_settings`), butang **Jana analisis AI** → POST `{model, messages:[{role:'system',...},{role:'user', content: buildAnalisisPrompt(...)}]}`,
+  papar jawapan (teks selamat di-escape, baris baru dikekalkan), ralat sebenar dipaparkan. Nota PDPA sebelum butang.
+- Ujian pelayar: buka fail, tab Analisis, semak 6 graf wujud (`[data-graf]`), tooltip muncul pada hover (dispatch mousemove), tukar atlet menukar KPI.
+
+### UI app atlet (`app-atlet.html`) — sub tab **Kemajuan**
+- Sub tab baharu: `data-action="sub" data-sub="kemajuan"` selepas "Log sesi".
+- Guna data `state.data` (getAtlet → `{atlet, pelan, sesi, log}`); kira di klien (fungsi kecil dalaman, tiada enjin luar).
+- Kad: ACWR & zon, beban 7 hari, sesi minggu ini, pematuhan (%), hari aktif 4 minggu.
+- Graf SVG: beban mingguan 8 minggu (bar), garis ACWR 28 hari, kalendar konsistensi 4 minggu.
+- Teks ringkasan BM 2–3 ayat (naik/turun beban, status ACWR, pematuhan).
+- Tiada kunci API / AI dalam app atlet. Tiada pustaka luar/CDN.
+
+### Ujian wajib
+- `node src/engine.test.js` — ujian sedia ada 957 + ujian baharu fungsi 1–7 (nombor tepat dalam SPEC; toleransi 0.01).
+- `node gas/uji-mock.mjs` — 66 ujian sedia ada + ujian `getLog`.
+- `node build.mjs` → `e-training-ipgkda.html`; `node --check` skrip inline app jurulatih & app atlet.
+- Ujian pelayar: tab Analisis (6 graf, tooltip, tukar atlet, simpan tetapan AI tanpa kunci sebenar, ralat API dipaparkan bila kunci salah).
